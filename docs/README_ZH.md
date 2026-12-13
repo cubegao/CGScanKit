@@ -1,5 +1,7 @@
 # CGScanKit
 
+[![Release](https://img.shields.io/github/v/release/cubegao/CGScankit)](https://github.com/cubegao/CGScankit/releases)
+
 [English](../README.md) | **简体中文** | [日本語](./README_JA.md)
 
 寻遍全网也没找到真正好用的 iOS 扫码组件，连收费 SDK 也差强人意，于是自己打造了 **CGScanKit** —— 高性能 iOS 扫码 SDK，支持多码识别与远距离自动放大，纯端侧离线识别、零网络依赖，原生支持 **Swift** 与 **Objective-C**，开箱即用。

@@ -1,5 +1,7 @@
 # CGScanKit
 
+[![Release](https://img.shields.io/github/v/release/cubegao/CGScankit)](https://github.com/cubegao/CGScankit/releases)
+
 [English](../README.md) | [简体中文](./README_ZH.md) | **日本語**
 
 有償版を含め満足できる iOS スキャン SDK が見つからなかったため自作した、高性能 iOS スキャン SDK **CGScanKit**。マルチコード認識と遠距離自動ズームに対応し、完全オンデバイス・オフライン動作（ネットワーク依存ゼロ）。**Swift** と **Objective-C** からすぐに利用できます。

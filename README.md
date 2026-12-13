@@ -1,5 +1,7 @@
 # CGScanKit
 
+[![Release](https://img.shields.io/github/v/release/cubegao/CGScankit)](https://github.com/cubegao/CGScankit/releases)
+
 **English** | [简体中文](./docs/README_ZH.md) | [日本語](./docs/README_JA.md)
 
 After finding no truly great iOS scanning SDK—with even paid ones falling short—we built **CGScanKit**: a high-performance iOS QR & barcode scanning SDK featuring multi-code recognition and automatic zoom, fully on-device and offline with zero network dependencies, out of the box for **Swift** and **Objective-C**.
