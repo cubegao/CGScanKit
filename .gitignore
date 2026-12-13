@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+._*
+
+# Xcode & Swift
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+DerivedData/
+.build/
+.swiftpm/
+build/
+
+# CocoaPods (generated workspace & Pods in examples/ObjcDemo)
+examples/ObjcDemo/Pods/
+examples/ObjcDemo/ObjcDemo.xcworkspace/
+examples/ObjcDemo/Podfile.lock

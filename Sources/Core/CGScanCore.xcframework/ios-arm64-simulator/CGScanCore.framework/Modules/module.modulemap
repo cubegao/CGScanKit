@@ -1,0 +1,5 @@
+framework module CGScanCore {
+    umbrella header "CGScanCore.h"
+    export *
+    module * { export * }
+}

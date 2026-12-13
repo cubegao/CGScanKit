@@ -1,0 +1,314 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 60;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		100000010000000000000001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000001 /* AppDelegate.swift */; };
+		100000010000000000000002 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000002 /* SceneDelegate.swift */; };
+		100000010000000000000003 /* HomeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000003 /* HomeViewController.swift */; };
+		100000010000000000000004 /* CustomUIScannerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000004 /* CustomUIScannerViewController.swift */; };
+		100000010000000000000005 /* CustomCameraStreamViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000005 /* CustomCameraStreamViewController.swift */; };
+		100000010000000000000006 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 300000010000000000000001 /* Localizable.strings */; };
+		100000010000000000000007 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 300000010000000000000002 /* InfoPlist.strings */; };
+		100000010000000000000008 /* CGScanKit in Frameworks */ = {isa = PBXBuildFile; productRef = 900000010000000000000002 /* CGScanKit */; };
+		100000010000000000000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000017 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		200000010000000000000001 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		200000010000000000000002 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		200000010000000000000003 /* HomeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewController.swift; sourceTree = "<group>"; };
+		200000010000000000000004 /* CustomUIScannerViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomUIScannerViewController.swift; sourceTree = "<group>"; };
+		200000010000000000000005 /* CustomCameraStreamViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomCameraStreamViewController.swift; sourceTree = "<group>"; };
+		200000010000000000000011 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		200000010000000000000012 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		200000010000000000000013 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Localizable.strings; sourceTree = "<group>"; };
+		200000010000000000000014 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		200000010000000000000015 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		200000010000000000000016 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		200000010000000000000017 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		200000010000000000000099 /* CGScanKitDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CGScanKitDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		400000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				100000010000000000000008 /* CGScanKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		500000010000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				500000010000000000000002 /* Sources */,
+				500000010000000000000003 /* Resources */,
+				500000010000000000000004 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		500000010000000000000002 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				200000010000000000000001 /* AppDelegate.swift */,
+				200000010000000000000002 /* SceneDelegate.swift */,
+				200000010000000000000003 /* HomeViewController.swift */,
+				200000010000000000000004 /* CustomUIScannerViewController.swift */,
+				200000010000000000000005 /* CustomCameraStreamViewController.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		500000010000000000000003 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				200000010000000000000017 /* Assets.xcassets */,
+				300000010000000000000001 /* Localizable.strings */,
+				300000010000000000000002 /* InfoPlist.strings */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		500000010000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				200000010000000000000099 /* CGScanKitDemo.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		600000010000000000000001 /* CGScanKitDemo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 700000010000000000000002 /* Build configuration list for PBXNativeTarget "CGScanKitDemo" */;
+			buildPhases = (
+				400000010000000000000002 /* Sources */,
+				400000010000000000000001 /* Frameworks */,
+				400000010000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CGScanKitDemo;
+			packageProductDependencies = (
+				900000010000000000000002 /* CGScanKit */,
+			);
+			productName = CGScanKitDemo;
+			productReference = 200000010000000000000099 /* CGScanKitDemo.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		800000010000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 700000010000000000000001 /* Build configuration list for PBXProject "CGScanKitDemo" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				"zh-Hans",
+				ja,
+				Base,
+			);
+			mainGroup = 500000010000000000000001;
+			packageReferences = (
+				900000010000000000000001 /* XCLocalSwiftPackageReference ".." */,
+			);
+			productRefGroup = 500000010000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				600000010000000000000001 /* CGScanKitDemo */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		400000010000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				100000010000000000000009 /* Assets.xcassets in Resources */,
+				100000010000000000000006 /* Localizable.strings in Resources */,
+				100000010000000000000007 /* InfoPlist.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		400000010000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				100000010000000000000001 /* AppDelegate.swift in Sources */,
+				100000010000000000000002 /* SceneDelegate.swift in Sources */,
+				100000010000000000000003 /* HomeViewController.swift in Sources */,
+				100000010000000000000004 /* CustomUIScannerViewController.swift in Sources */,
+				100000010000000000000005 /* CustomCameraStreamViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		300000010000000000000001 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				200000010000000000000011 /* en */,
+				200000010000000000000012 /* zh-Hans */,
+				200000010000000000000013 /* ja */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		300000010000000000000002 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				200000010000000000000014 /* en */,
+				200000010000000000000015 /* zh-Hans */,
+				200000010000000000000016 /* ja */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		710000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		710000010000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		710000010000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = Q36ZCV5T8M;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = CGScanKit;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Used to scan QR codes and barcodes.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.cgscankit.CGScanKitDemo;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		710000010000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = Q36ZCV5T8M;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = CGScanKit;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Used to scan QR codes and barcodes.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.cgscankit.CGScanKitDemo;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		700000010000000000000001 /* Build configuration list for PBXProject "CGScanKitDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				710000010000000000000001 /* Debug */,
+				710000010000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		700000010000000000000002 /* Build configuration list for PBXNativeTarget "CGScanKitDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				710000010000000000000003 /* Debug */,
+				710000010000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		900000010000000000000001 /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		900000010000000000000002 /* CGScanKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 900000010000000000000001 /* XCLocalSwiftPackageReference ".." */;
+			productName = CGScanKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 800000010000000000000001 /* Project object */;
+}
