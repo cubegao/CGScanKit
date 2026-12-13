@@ -63,9 +63,15 @@ pod 'CGScanKit', :git => 'https://github.com/cubegao/CGScankit.git', :tag => '1.
 
 ---
 
-## クイックスタート
+## 使い方
 
-### Swift
+CGScanKit は **デフォルト UI・ViewController 組み込み・ビデオストリーム入力** の 3 つのカメラ連携方式に加え、**アルバム／静止画からの直接認識** にも対応しています。
+
+### 1. デフォルト UI（そのまま利用）
+
+1 行の呼び出しで内蔵スキャン画面を表示できます。遠距離自動ズーム・マルチコード選択・ライト・写真読み取りを標準搭載しています。
+
+#### Swift
 
 ```swift
 import CGScanKit
@@ -74,7 +80,7 @@ let result = try await CGScanner.shared.presentScanner(from: self)
 print("結果: \(result.firstText ?? "")")
 ```
 
-### Objective-C
+#### Objective-C
 
 ```objc
 @import CGScanKit;
@@ -82,6 +88,63 @@ print("結果: \(result.firstText ?? "")")
 [[CGScanner shared] presentScannerFrom:self uiConfig:nil options:nil completion:^(CGScanResult * _Nullable result, NSError * _Nullable error) {
     if (!error) { NSLog(@"結果: %@", result.firstText); }
 }];
+```
+
+### 2. ViewController 組み込み（カスタム UI）
+
+`CGScannerViewController` を子 ViewController として組み込み、独自の `customOverlayView` を重ねることで、自動ズームやマルチコード選択機能を維持したまま UI を自由にカスタマイズできます。
+
+```swift
+let uiConfig = CGScanUIConfig.defaultConfig()
+uiConfig.isNavigationBarHidden = true
+uiConfig.showsTorchButton = false
+uiConfig.showsPhotoLibraryButton = false
+uiConfig.showsScanLineAnimation = false
+
+let scannerVC = CGScannerViewController(uiConfig: uiConfig)
+scannerVC.delegate = self
+scannerVC.customOverlayView = yourCustomOverlayView
+
+addChild(scannerVC)
+scannerVC.view.frame = view.bounds
+view.addSubview(scannerVC.view)
+scannerVC.didMove(toParent: self)
+```
+
+### 3. ビデオストリーム入力（独自 `AVCaptureSession`）
+
+アプリ側で `AVCaptureSession` を管理している場合は、`CMSampleBuffer`（または `CVPixelBuffer`）を直接エンジンへ渡してデコードできます。`recommendedZoomScale` を使って滑らかな自動ズームも実装可能です。
+
+```swift
+func captureOutput(_ output: AVCaptureOutput,
+                   didOutput sampleBuffer: CMSampleBuffer,
+                   from connection: AVCaptureConnection) {
+    CGScanner.shared.decode(sampleBuffer: sampleBuffer) { result, _ in
+        guard let result else { return }
+        if let text = result.firstText {
+            print("結果: \(text)")
+        } else if result.recommendedZoomScale > 1.05 {
+            // result.recommendedZoomScale を AVCaptureDevice に適用
+        }
+    }
+}
+```
+
+### 4. アルバム／画像からの直接認識
+
+`UIImage` を直接デコードできるほか、複数コードの選択に対応した `CGScanPhotoConfirmViewController` も利用できます。
+
+```swift
+// UIImage を直接デコード（Swift async/await）
+let result = try await CGScanner.shared.decode(image: uiImage)
+print("検出結果: \(result.decodedCodes.compactMap(\.text))")
+
+// または内蔵の写真確認・マルチコード選択画面を表示
+let confirmVC = CGScanPhotoConfirmViewController(image: uiImage)
+confirmVC.onResult = { result, error in
+    if let text = result?.firstText { print("選択結果: \(text)") }
+}
+navigationController?.pushViewController(confirmVC, animated: true)
 ```
 
 ---

@@ -63,9 +63,15 @@ pod 'CGScanKit', :git => 'https://github.com/cubegao/CGScankit.git', :tag => '1.
 
 ---
 
-## 快速开始（开箱即用）
+## 使用方法
 
-### Swift
+CGScanKit 提供**默认 UI、控制器接入、视频流接入**三种扫码接入方式，同时支持**相册 / 图片直接识别**。
+
+### 1. 默认 UI（开箱即用）
+
+一行代码拉起内置扫码页面，开箱即享远距离自动放大、同屏多码点选、手电筒与相册识图能力。
+
+#### Swift
 
 ```swift
 import CGScanKit
@@ -74,7 +80,7 @@ let result = try await CGScanner.shared.presentScanner(from: self)
 print("扫码结果：\(result.firstText ?? "")")
 ```
 
-### Objective-C
+#### Objective-C
 
 ```objc
 @import CGScanKit;
@@ -82,6 +88,63 @@ print("扫码结果：\(result.firstText ?? "")")
 [[CGScanner shared] presentScannerFrom:self uiConfig:nil options:nil completion:^(CGScanResult * _Nullable result, NSError * _Nullable error) {
     if (!error) { NSLog(@"扫码结果：%@", result.firstText); }
 }];
+```
+
+### 2. 控制器接入（自定义 UI）
+
+将 `CGScannerViewController` 作为子控制器嵌入并挂载自定义的 `customOverlayView`，在完全自定义界面的同时保留自动放大与多码点选能力。
+
+```swift
+let uiConfig = CGScanUIConfig.defaultConfig()
+uiConfig.isNavigationBarHidden = true
+uiConfig.showsTorchButton = false
+uiConfig.showsPhotoLibraryButton = false
+uiConfig.showsScanLineAnimation = false
+
+let scannerVC = CGScannerViewController(uiConfig: uiConfig)
+scannerVC.delegate = self
+scannerVC.customOverlayView = yourCustomOverlayView
+
+addChild(scannerVC)
+scannerVC.view.frame = view.bounds
+view.addSubview(scannerVC.view)
+scannerVC.didMove(toParent: self)
+```
+
+### 3. 视频流接入（自定义相机流）
+
+若宿主自行管理 `AVCaptureSession`，可直接将 `CMSampleBuffer`（或 `CVPixelBuffer`）送入引擎实时识别；未解码出结果时可通过 `recommendedZoomScale` 驱动相机平滑自动放大。
+
+```swift
+func captureOutput(_ output: AVCaptureOutput,
+                   didOutput sampleBuffer: CMSampleBuffer,
+                   from connection: AVCaptureConnection) {
+    CGScanner.shared.decode(sampleBuffer: sampleBuffer) { result, _ in
+        guard let result else { return }
+        if let text = result.firstText {
+            print("扫码结果：\(text)")
+        } else if result.recommendedZoomScale > 1.05 {
+            // 将 result.recommendedZoomScale 应用于当前 AVCaptureDevice
+        }
+    }
+}
+```
+
+### 4. 相册 / 图片直接识别
+
+支持直接对 `UIImage` 进行静态识图，也可拉起内置的 `CGScanPhotoConfirmViewController` 支持单码确认与图片多码点选。
+
+```swift
+// 直接识别 UIImage（Swift async/await）
+let result = try await CGScanner.shared.decode(image: uiImage)
+print("识别结果：\(result.decodedCodes.compactMap(\.text))")
+
+// 或使用内置相册识图确认页（支持多码点选）
+let confirmVC = CGScanPhotoConfirmViewController(image: uiImage)
+confirmVC.onResult = { result, error in
+    if let text = result?.firstText { print("选中结果：\(text)") }
+}
+navigationController?.pushViewController(confirmVC, animated: true)
 ```
 
 ---

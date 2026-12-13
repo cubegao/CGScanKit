@@ -63,9 +63,15 @@ pod 'CGScanKit', :git => 'https://github.com/cubegao/CGScankit.git', :tag => '1.
 
 ---
 
-## Quick Start
+## Usage
 
-### Swift
+CGScanKit provides **three camera integration modes** (Default UI, View Controller, and Video Stream) plus **direct photo / image recognition**.
+
+### 1. Default UI (Out of the Box)
+
+Present the built-in scanner UI with a single call — includes auto-zoom, multi-code selection, torch, and photo library picking.
+
+#### Swift
 
 ```swift
 import CGScanKit
@@ -74,7 +80,7 @@ let result = try await CGScanner.shared.presentScanner(from: self)
 print("Result: \(result.firstText ?? "")")
 ```
 
-### Objective-C
+#### Objective-C
 
 ```objc
 @import CGScanKit;
@@ -82,6 +88,63 @@ print("Result: \(result.firstText ?? "")")
 [[CGScanner shared] presentScannerFrom:self uiConfig:nil options:nil completion:^(CGScanResult * _Nullable result, NSError * _Nullable error) {
     if (!error) { NSLog(@"Result: %@", result.firstText); }
 }];
+```
+
+### 2. View Controller Integration (Custom UI)
+
+Embed `CGScannerViewController` as a child view controller with your own `customOverlayView` while retaining built-in camera management, auto-zoom, and multi-code dot selection.
+
+```swift
+let uiConfig = CGScanUIConfig.defaultConfig()
+uiConfig.isNavigationBarHidden = true
+uiConfig.showsTorchButton = false
+uiConfig.showsPhotoLibraryButton = false
+uiConfig.showsScanLineAnimation = false
+
+let scannerVC = CGScannerViewController(uiConfig: uiConfig)
+scannerVC.delegate = self
+scannerVC.customOverlayView = yourCustomOverlayView
+
+addChild(scannerVC)
+scannerVC.view.frame = view.bounds
+view.addSubview(scannerVC.view)
+scannerVC.didMove(toParent: self)
+```
+
+### 3. Video Stream Integration (Custom `AVCaptureSession`)
+
+If your app owns `AVCaptureSession`, pass `CMSampleBuffer` (or `CVPixelBuffer`) directly to the decoding engine — non-blocking, with `recommendedZoomScale` for smooth auto-zoom.
+
+```swift
+func captureOutput(_ output: AVCaptureOutput,
+                   didOutput sampleBuffer: CMSampleBuffer,
+                   from connection: AVCaptureConnection) {
+    CGScanner.shared.decode(sampleBuffer: sampleBuffer) { result, _ in
+        guard let result else { return }
+        if let text = result.firstText {
+            print("Decoded: \(text)")
+        } else if result.recommendedZoomScale > 1.05 {
+            // Apply result.recommendedZoomScale to your AVCaptureDevice
+        }
+    }
+}
+```
+
+### 4. Photo / Album Recognition
+
+Decode QR codes and barcodes directly from a `UIImage`, or present `CGScanPhotoConfirmViewController` for interactive multi-code selection on photos.
+
+```swift
+// Direct UIImage decoding (Swift async/await)
+let result = try await CGScanner.shared.decode(image: uiImage)
+print("Codes: \(result.decodedCodes.compactMap(\.text))")
+
+// Or present the built-in photo confirmation & multi-code selection UI
+let confirmVC = CGScanPhotoConfirmViewController(image: uiImage)
+confirmVC.onResult = { result, error in
+    if let text = result?.firstText { print("Selected: \(text)") }
+}
+navigationController?.pushViewController(confirmVC, animated: true)
 ```
 
 ---
