@@ -124,6 +124,58 @@ final class DecodeBenchmarkTests: XCTestCase {
         }
     }
 
+    func testDecodeGrayPixelBufferWithExplicitStridePadding() throws {
+        // Odd width (750) guarantees bytesPerRow > width (padded with non-zero sentinel bytes)
+        let width = 750
+        let height = 1000
+        let payload = "EXPLICIT-STRIDE-ZERO-COPY-OK"
+        let qrImage = try XCTUnwrap(makeCodeImage(filterName: "CIQRCodeGenerator",
+                                                  message: Data(payload.utf8),
+                                                  canvasSize: CGSize(width: width, height: height),
+                                                  codeRect: CGRect(x: 200, y: 325, width: 350, height: 350)))
+        let cgImage = try XCTUnwrap(qrImage.cgImage)
+
+        var pixelBuffer: CVPixelBuffer?
+        let attrs: [String: Any] = [
+            kCVPixelBufferBytesPerRowAlignmentKey as String: 128
+        ]
+        let status = CVPixelBufferCreate(kCFAllocatorDefault,
+                                         width,
+                                         height,
+                                         kCVPixelFormatType_OneComponent8,
+                                         attrs as CFDictionary,
+                                         &pixelBuffer)
+        XCTAssertEqual(status, kCVReturnSuccess)
+        let pb = try XCTUnwrap(pixelBuffer)
+
+        CVPixelBufferLockBaseAddress(pb, [])
+        let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(pb))
+        let stride = CVPixelBufferGetBytesPerRow(pb)
+        XCTAssertGreaterThan(stride, width, "Expected explicit stride padding > width")
+        // Fill entire buffer including padding tail with 0x00 (black) to catch any stride bugs
+        memset(base, 0, stride * height)
+        let colorSpace = CGColorSpaceCreateDeviceGray()
+        let ctx = try XCTUnwrap(CGContext(data: base,
+                                          width: width,
+                                          height: height,
+                                          bitsPerComponent: 8,
+                                          bytesPerRow: stride,
+                                          space: colorSpace,
+                                          bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        ctx.interpolationQuality = .none
+        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+        CVPixelBufferUnlockBaseAddress(pb, [])
+
+        let bridge = try XCTUnwrap(CGScanQRBridge())
+        var unsupported: ObjCBool = false
+        let items = bridge.detect(pixelBuffer: pb, unsupportedFormat: &unsupported)
+        XCTAssertFalse(unsupported.boolValue)
+        let decoded = try XCTUnwrap(items.first(where: \.isDecoded))
+        XCTAssertEqual(decoded.text, payload)
+        XCTAssertEqual(decoded.pixelRect.midX, 375, accuracy: 25)
+        XCTAssertEqual(decoded.pixelRect.midY, 500, accuracy: 25)
+    }
+
     // MARK: - Video Stream Baseline Benchmark (1080p NV12)
 
     func testVideoStream1080pBaselineBenchmark() throws {
