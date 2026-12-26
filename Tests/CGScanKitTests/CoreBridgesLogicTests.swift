@@ -104,7 +104,7 @@ final class CoreBridgesLogicTests: XCTestCase {
                                  isRamping: false,
                                  now: 2.0)
         XCTAssertEqual(cmd1.action, .rampTo)
-        XCTAssertEqual(cmd1.rampRate, 12.0, accuracy: 1e-4)
+        XCTAssertEqual(cmd1.rampRate, 16.0, accuracy: 1e-4)
         XCTAssertGreaterThan(cmd1.targetZoom, 1.5)
         XCTAssertLessThanOrEqual(cmd1.targetZoom, 4.0)
 
@@ -124,7 +124,7 @@ final class CoreBridgesLogicTests: XCTestCase {
                                           isRamping: false,
                                           now: 2.26)
         XCTAssertEqual(afterCooldown.action, .rampTo)
-        XCTAssertEqual(afterCooldown.rampRate, 12.0, accuracy: 1e-4)
+        XCTAssertEqual(afterCooldown.rampRate, 16.0, accuracy: 1e-4)
 
         // While ramping, if target drifts to safe-area edge, should issue cancelRamp (edge brake).
         let nearEdge = NSValue(cgRect: CGRect(x: 10, y: 385, width: 30, height: 30))
