@@ -27,6 +27,9 @@ import UIKit
     /// Invoked when a scan result is confirmed (single code or user-selected from multi-code UI).
     @objc(scannerViewController:didFinishWithResult:)
     func scannerViewController(_ controller: CGScannerViewController, didFinishWith result: CGScanResult)
+    /// Invoked whenever deduplicated codes are detected while `CGScanOptions.enableContinuousScanning` is enabled.
+    @objc(scannerViewController:didDetectContinuousResult:)
+    optional func scannerViewController(_ controller: CGScannerViewController, didDetectContinuousResult result: CGScanResult)
     /// Invoked when the user taps the back/close button.
     @objc optional func scannerViewControllerDidCancel(_ controller: CGScannerViewController)
     /// Invoked when camera permission or hardware setup fails.
@@ -40,6 +43,8 @@ public final class CGScannerViewController: UIViewController {
     public weak var delegate: CGScannerViewControllerDelegate?
     /// Closure callback alternative to `delegate`.
     public var onResult: CGScanCompletion?
+    /// Closure callback invoked for each deduplicated batch when `CGScanOptions.enableContinuousScanning` is enabled.
+    public var onContinuousResult: ((CGScanResult) -> Void)?
 
     /// Optional host-supplied overlay view inserted above camera preview and below multi-code selection overlay.
     public var customOverlayView: UIView? {
@@ -433,6 +438,16 @@ public final class CGScannerViewController: UIViewController {
         multiOverlay.present(image: frozenImage, codes: codes, contentMode: .scaleAspectFill)
     }
 
+    fileprivate func handleSessionContinuousCodes(_ codes: [CGScanCode], elapsedMs: Double) {
+        guard !isCompleted, !codes.isEmpty else { return }
+        if uiConfig.enableHapticFeedback {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+        let result = CGScanResult(codes: codes, elapsedMs: elapsedMs)
+        delegate?.scannerViewController?(self, didDetectContinuousResult: result)
+        onContinuousResult?(result)
+    }
+
     fileprivate func handleSessionRealtimeCodes(_ codes: [CGScanCode]) {
         guard uiConfig.showsDebugOverlay else { return }
         let markers = codes.compactMap { code -> CGScanOverlayMarker? in
@@ -519,6 +534,10 @@ private final class ScannerEventProxy: NSObject, CGScanSessionDelegate, PHPicker
 
     func scanSession(_ session: CGScanSession, didDetectMultipleCodes codes: [CGScanCode], frozenImage: UIImage?) {
         owner?.handleSessionMultipleCodes(codes, frozenImage: frozenImage)
+    }
+
+    func scanSession(_ session: CGScanSession, didDetectContinuousCodes codes: [CGScanCode], elapsedMs: Double) {
+        owner?.handleSessionContinuousCodes(codes, elapsedMs: elapsedMs)
     }
 
     func scanSession(_ session: CGScanSession, didUpdateRealtimeCodes codes: [CGScanCode]) {

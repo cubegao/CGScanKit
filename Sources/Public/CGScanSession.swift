@@ -28,6 +28,7 @@ import UIKit
 internal protocol CGScanSessionDelegate: AnyObject {
     func scanSession(_ session: CGScanSession, didDetectSingleCode code: CGScanCode)
     func scanSession(_ session: CGScanSession, didDetectMultipleCodes codes: [CGScanCode], frozenImage: UIImage?)
+    func scanSession(_ session: CGScanSession, didDetectContinuousCodes codes: [CGScanCode], elapsedMs: Double)
     func scanSession(_ session: CGScanSession, didUpdateRealtimeCodes codes: [CGScanCode])
     func scanSession(_ session: CGScanSession, didChangeZoomFactor factor: CGFloat, isUserInitiated: Bool)
     func scanSession(_ session: CGScanSession, didChangeLowLightState isLowLight: Bool)
@@ -47,6 +48,7 @@ internal final class CGScanSession: NSObject {
     private let zoomController: AutoZoomController
     private let motionMonitor = DeviceMotionStabilityMonitor()
     private let aggregator: CGScanAggregatorBridge
+    private let continuousDeduplicator: ContinuousScanDeduplicator
     private let lumaAnalyzer = CGScanLumaBridge()
     private var ciContext: CIContext { engine.ciContext }
 
@@ -87,6 +89,7 @@ internal final class CGScanSession: NSObject {
         self.zoomController = AutoZoomController(queue: camera.sessionQueue,
                                                  enabled: copied.enableAutoZoom)
         self.aggregator = CGScanAggregatorBridge(multiCodeEnabled: copied.enableMultiCodeSelection)
+        self.continuousDeduplicator = ContinuousScanDeduplicator(interval: copied.continuousDeduplicationInterval)
         super.init()
 
         previewLayer.videoGravity = .resizeAspectFill
@@ -240,6 +243,7 @@ internal final class CGScanSession: NSObject {
         decisionWorkItem?.cancel()
         decisionWorkItem = nil
         aggregator.reset()
+        continuousDeduplicator.reset()
     }
 
     private func handleDeviceShakeStarted() {
@@ -260,11 +264,13 @@ internal final class CGScanSession: NSObject {
         }
         guard let generation = frameGeneration else { return }
 
+        let frameStart = CACurrentMediaTime()
         engine.detectFusedFrame(in: pixelBuffer, options: options) { [weak self] fusedCodes in
             guard let self else { return }
 
             let decoded = fusedCodes.filter(\.isDecoded)
             let now = CACurrentMediaTime()
+            let elapsedMs = max(0, (now - frameStart) * 1000.0)
 
             let shouldPublish: Bool = self.stateLock.withLock {
                 self.isProcessingFrame = false
@@ -289,11 +295,11 @@ internal final class CGScanSession: NSObject {
             }
 
             guard shouldPublish else { return }
-            self.publish(fusedCodes)
+            self.publish(fusedCodes, elapsedMs: elapsedMs)
         }
     }
 
-    private func publish(_ codes: [CGScanCode]) {
+    private func publish(_ codes: [CGScanCode], elapsedMs: Double) {
         DispatchQueue.main.async { [weak self] in
             guard let self, !self.isSessionSettled else { return }
             let viewSize = self.previewLayer.bounds.size
@@ -307,7 +313,15 @@ internal final class CGScanSession: NSObject {
                 return AutoZoomTarget(rect: rect, isDecoded: code.isDecoded)
             }
             self.zoomController.update(targets: zoomTargets, viewportSize: viewSize)
-            if !self.options.enableContinuousScanning {
+            if self.options.enableContinuousScanning {
+                let decoded = codes.filter(\.isDecoded)
+                if !decoded.isEmpty {
+                    let filtered = self.continuousDeduplicator.filter(decoded, now: CACurrentMediaTime())
+                    if !filtered.isEmpty {
+                        self.delegate?.scanSession(self, didDetectContinuousCodes: filtered, elapsedMs: elapsedMs)
+                    }
+                }
+            } else {
                 self.handleDetections(codes)
             }
         }

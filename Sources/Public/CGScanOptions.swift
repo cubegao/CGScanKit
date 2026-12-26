@@ -54,6 +54,9 @@ public final class CGScanOptions: NSObject, NSCopying {
     /// Continue scanning without automatically stopping or freezing when codes are decoded. Default is `false`.
     public var enableContinuousScanning: Bool = false
 
+    /// Minimum deduplication interval in seconds for identical payloads in continuous scanning mode (`<= 0` disables deduplication). Default is `1.5`.
+    public var continuousDeduplicationInterval: TimeInterval = 1.5
+
     /// Include detected but not-yet-decoded candidate QR boxes in `CGScanResult.codes` (useful for custom video stream auto-zoom). Default is `false`.
     public var includeUndecodedCandidates: Bool = false
 
@@ -73,6 +76,7 @@ public final class CGScanOptions: NSObject, NSCopying {
         copy.enableDoubleTapToZoom = enableDoubleTapToZoom
         copy.enableMultiCodeSelection = enableMultiCodeSelection
         copy.enableContinuousScanning = enableContinuousScanning
+        copy.continuousDeduplicationInterval = continuousDeduplicationInterval
         copy.includeUndecodedCandidates = includeUndecodedCandidates
         return copy
     }
