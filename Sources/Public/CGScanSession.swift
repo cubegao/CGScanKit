@@ -108,6 +108,11 @@ internal final class CGScanSession: NSObject {
                 self.delegate?.scanSession(self, didChangeZoomFactor: factor, isUserInitiated: isUserInitiated)
             }
         }
+        zoomController.onAutoZoomWillStart = { [weak self] viewPoint in
+            guard let self else { return }
+            let devicePoint = self.previewLayer.captureDevicePointConverted(fromLayerPoint: viewPoint)
+            self.camera.focusContinuously(at: devicePoint)
+        }
         motionMonitor.onBecameUnstable = { [weak self] in
             self?.handleDeviceShakeStarted()
         }
@@ -265,7 +270,14 @@ internal final class CGScanSession: NSObject {
         guard let generation = frameGeneration else { return }
 
         let frameStart = CACurrentMediaTime()
-        engine.detectFusedFrame(in: pixelBuffer, options: options) { [weak self] fusedCodes in
+        engine.detectFusedFrame(in: pixelBuffer, options: options, onEarlyQRCodes: { [weak self] earlyCodes in
+            guard let self else { return }
+            let isStillValid = self.stateLock.withLock {
+                !self.paused && self.runGeneration == generation
+            }
+            guard isStillValid else { return }
+            self.triggerEarlyAutoZoom(for: earlyCodes)
+        }) { [weak self] fusedCodes in
             guard let self else { return }
 
             let decoded = fusedCodes.filter(\.isDecoded)
@@ -296,6 +308,21 @@ internal final class CGScanSession: NSObject {
 
             guard shouldPublish else { return }
             self.publish(fusedCodes, elapsedMs: elapsedMs)
+        }
+    }
+
+    private func triggerEarlyAutoZoom(for codes: [CGScanCode]) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.isSessionSettled else { return }
+            let viewSize = self.previewLayer.bounds.size
+            let zoomTargets = codes.compactMap { code -> AutoZoomTarget? in
+                let rect = CoordinateMapper.aspectFillRect(normalizedRect: code.normalizedRect,
+                                                           imageSize: code.imageSize,
+                                                           viewSize: viewSize)
+                guard !rect.isNull, rect.width > 0, rect.height > 0 else { return nil }
+                return AutoZoomTarget(rect: rect, isDecoded: code.isDecoded)
+            }
+            self.zoomController.update(targets: zoomTargets, viewportSize: viewSize)
         }
     }
 

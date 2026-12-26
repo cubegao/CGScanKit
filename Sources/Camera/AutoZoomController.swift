@@ -59,6 +59,9 @@ internal final class AutoZoomController {
     private var isPinchUpdateScheduled = false
 
     var onZoomChanged: ((CGFloat, Bool) -> Void)?
+    /// Invoked on the caller thread right before an automatic zoom ramp starts,
+    /// passing the viewport focus point (center of the primary undecoded candidate).
+    var onAutoZoomWillStart: ((CGPoint) -> Void)?
 
     var isActivelyZooming: Bool {
         let (pinching, rampPending, dev) = stateLock.withLock {
@@ -190,6 +193,9 @@ internal final class AutoZoomController {
         case .none:
             break
         case .rampTo:
+            if let focusPoint = Self.primaryFocusPoint(for: targets) {
+                onAutoZoomWillStart?(focusPoint)
+            }
             queue.async { [weak self] in
                 guard let self else { return }
                 defer {
@@ -412,6 +418,18 @@ internal final class AutoZoomController {
                 self.setZoom(device, to: targetHardwareZoom, isUserInitiated: true)
             }
         }
+    }
+
+    internal static func primaryFocusPoint(for targets: [AutoZoomTarget]) -> CGPoint? {
+        let undecoded = targets.filter {
+            !$0.isDecoded && !$0.rect.isNull && $0.rect.width > 0 && $0.rect.height > 0
+        }
+        guard let primary = undecoded.min(by: {
+            max($0.rect.width, $0.rect.height) < max($1.rect.width, $1.rect.height)
+        }) else {
+            return nil
+        }
+        return CGPoint(x: primary.rect.midX, y: primary.rect.midY)
     }
 
     internal static func clampHardwareZoom(_ desired: CGFloat,

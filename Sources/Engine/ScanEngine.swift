@@ -215,6 +215,7 @@ internal final class ScanEngine {
 
     func detectFusedFrame(in pixelBuffer: CVPixelBuffer,
                           options: CGScanOptions,
+                          onEarlyQRCodes: (([CGScanCode]) -> Void)? = nil,
                           completion: @escaping ([CGScanCode]) -> Void) {
         let symbologies = options.resolvedSymbologies
         let group = DispatchGroup()
@@ -226,7 +227,11 @@ internal final class ScanEngine {
             runtime.qrQueue.async { [weak self] in
                 defer { group.leave() }
                 guard let self else { return }
-                qrCodes = self.detectQR(in: pixelBuffer)
+                let detected = self.detectQR(in: pixelBuffer)
+                qrCodes = detected
+                if let onEarlyQRCodes, detected.contains(where: { !$0.isDecoded }) {
+                    onEarlyQRCodes(detected)
+                }
             }
         }
 

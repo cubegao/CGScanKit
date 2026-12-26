@@ -130,6 +130,16 @@ internal final class CameraSessionManager: NSObject {
                 device.focusMode = .continuousAutoFocus
             }
         }
+        if device.isAutoFocusRangeRestrictionSupported {
+            _ = CGScanPerformCatchingException {
+                device.autoFocusRangeRestriction = .near
+            }
+        }
+        if device.isSmoothAutoFocusSupported {
+            _ = CGScanPerformCatchingException {
+                device.isSmoothAutoFocusEnabled = true
+            }
+        }
         if device.isExposureModeSupported(.continuousAutoExposure) {
             _ = CGScanPerformCatchingException {
                 device.exposureMode = .continuousAutoExposure
@@ -239,6 +249,30 @@ internal final class CameraSessionManager: NSObject {
                     if device.isExposurePointOfInterestSupported, device.isExposureModeSupported(.autoExpose) {
                         device.exposurePointOfInterest = devicePoint
                         device.exposureMode = .autoExpose
+                    }
+                    device.isSubjectAreaChangeMonitoringEnabled = true
+                }
+            } catch {
+            }
+        }
+    }
+
+    /// Lightweight continuous focus guidance used when auto-zoom locks onto a distant candidate code.
+    /// Keeps `.continuousAutoFocus` active and leaves exposure untouched to avoid darkening white QR backgrounds.
+    func focusContinuously(at devicePoint: CGPoint) {
+        let clamped = CGPoint(x: min(max(devicePoint.x, 0.05), 0.95),
+                              y: min(max(devicePoint.y, 0.05), 0.95))
+        sessionQueue.async { [weak self] in
+            guard let device = self?.device, device.isFocusPointOfInterestSupported else { return }
+            do {
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                _ = CGScanPerformCatchingException {
+                    device.focusPointOfInterest = clamped
+                    if device.isFocusModeSupported(.continuousAutoFocus) {
+                        device.focusMode = .continuousAutoFocus
+                    } else if device.isFocusModeSupported(.autoFocus) {
+                        device.focusMode = .autoFocus
                     }
                     device.isSubjectAreaChangeMonitoringEnabled = true
                 }

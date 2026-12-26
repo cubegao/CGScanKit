@@ -34,20 +34,20 @@ internal final class DeviceMotionStabilityMonitor {
 
     private static let updateInterval: TimeInterval = 0.02
 
-    private static let enterUnstableRotationRate: Double = 0.85
-    private static let enterUnstableAcceleration: Double = 0.22
-    private static let beginSettleRotationRate: Double = 0.35
-    private static let beginSettleAcceleration: Double = 0.10
-    private static let abortSettleRotationRate: Double = 0.45
-    private static let abortSettleAcceleration: Double = 0.14
-    private static let settleHoldDuration: CFTimeInterval = 0.10
+    internal static let enterUnstableRotationRate: Double = 1.45
+    internal static let enterUnstableAcceleration: Double = 0.38
+    internal static let beginSettleRotationRate: Double = 0.65
+    internal static let beginSettleAcceleration: Double = 0.18
+    internal static let abortSettleRotationRate: Double = 0.85
+    internal static let abortSettleAcceleration: Double = 0.24
+    internal static let settleHoldDuration: CFTimeInterval = 0.06
 
-    private static let continuousMotionGraceDuration: CFTimeInterval = 0.70
-    private static let fallbackDecodeInterval: CFTimeInterval = 0.25
-    private static let severeShakeRotationCutoff: Double = 2.2
+    internal static let continuousMotionGraceDuration: CFTimeInterval = 0.25
+    internal static let fallbackDecodeInterval: CFTimeInterval = 0.14
+    internal static let severeShakeRotationCutoff: Double = 2.8
 
-    private static let zoomWeightSlope: Double = 0.35
-    private static let maxZoomWeight: Double = 2.0
+    private static let zoomWeightSlope: Double = 0.30
+    private static let maxZoomWeight: Double = 1.8
 
     private let motionManager = CMMotionManager()
     private let motionQueue: OperationQueue = {
@@ -115,8 +115,10 @@ internal final class DeviceMotionStabilityMonitor {
 
     func shouldAllowDecode(zoomFactor: CGFloat) -> Bool {
         guard motionManager.isDeviceMotionAvailable else { return true }
+        return shouldAllowDecode(zoomFactor: zoomFactor, now: CACurrentMediaTime())
+    }
 
-        let now = CACurrentMediaTime()
+    internal func shouldAllowDecode(zoomFactor: CGFloat, now: CFTimeInterval) -> Bool {
         return stateLock.withLock {
             currentZoomFactor = max(1.0, zoomFactor)
             guard isRunning else { return true }
@@ -153,8 +155,22 @@ internal final class DeviceMotionStabilityMonitor {
         let a = motion.userAcceleration
         let rotMag = sqrt(r.x * r.x + r.y * r.y + r.z * r.z)
         let accelMag = sqrt(a.x * a.x + a.y * a.y + a.z * a.z)
-        let now = CACurrentMediaTime()
+        processSample(rotationMag: rotMag, accelMag: accelMag, now: CACurrentMediaTime())
+    }
 
+    internal func setRunningForTesting(_ running: Bool) {
+        stateLock.withLock {
+            isRunning = running
+            state = .stable
+            latestRotationMag = 0
+            latestAccelMag = 0
+            unstableSince = 0
+            settlingSince = 0
+            lastFallbackDecodeTime = 0
+        }
+    }
+
+    internal func processSample(rotationMag rotMag: Double, accelMag: Double, now: CFTimeInterval) {
         let transitionedToUnstable: Bool = stateLock.withLock {
             guard isRunning else { return false }
             latestRotationMag = rotMag
