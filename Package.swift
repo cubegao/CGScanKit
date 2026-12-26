@@ -43,6 +43,11 @@ let package = Package(
                 .linkedFramework("UIKit"),
                 .linkedFramework("Vision")
             ]
+        ),
+        .testTarget(
+            name: "CGScanKitTests",
+            dependencies: ["CGScanKit", "CGScanCore"],
+            path: "Tests/CGScanKitTests"
         )
     ]
 )
