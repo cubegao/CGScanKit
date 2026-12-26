@@ -31,30 +31,22 @@ internal final class ScanEngine {
 
     private static let staticMaxDimension: CGFloat = 2048
 
-    private let qrBridgeLock = UnfairLock()
-    private var qrBridge: CGScanQRBridge?
-
-    private let enhancementPlugin: ScanEnhancementPlugin = VisionEnhancementPlugin()
-    private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
-
-    private let coordinatorQueue = DispatchQueue(label: "com.cgscankit.engine.coordinator", qos: .userInitiated)
-    private let qrQueue = DispatchQueue(label: "com.cgscankit.engine.qr", qos: .userInitiated)
-    private let visionQueue = DispatchQueue(label: "com.cgscankit.engine.vision", qos: .userInitiated)
+    internal let runtime: ScanEngineRuntime
+    internal var ciContext: CIContext { runtime.ciContext }
 
     private let streamLock = UnfairLock()
     private var streamBusy = false
 
+    init(runtime: ScanEngineRuntime = .shared) {
+        self.runtime = runtime
+    }
+
     func prewarm() {
-        qrQueue.async { [weak self] in
-            _ = self?.ensureQRBridge()
-        }
+        runtime.prewarm()
     }
 
     func releaseIdleResources() {
-        qrBridgeLock.withLock {
-            qrBridge = nil
-        }
-        enhancementPlugin.releaseIdleResources()
+        runtime.releaseIdleResources()
     }
 
     func decode(image: UIImage, options: CGScanOptions, completion: @escaping CGScanCompletion) {
@@ -63,12 +55,12 @@ internal final class ScanEngine {
         let runCoreQR = options.shouldRunQREngine
         let startTime = CACurrentMediaTime()
 
-        coordinatorQueue.async { [weak self] in
+        runtime.coordinatorQueue.async { [weak self] in
             guard let self else { return }
 
             guard let normalized = PixelBufferAdapter.normalizedCGImage(from: image,
                                                                         maxDimension: Self.staticMaxDimension,
-                                                                        ciContext: self.ciContext) else {
+                                                                        ciContext: self.runtime.ciContext) else {
                 callbackQueue.async {
                     completion(nil, CGScanError.invalidInput("Unable to extract pixel data from UIImage."))
                 }
@@ -86,7 +78,7 @@ internal final class ScanEngine {
                normalized.wasDownscaled,
                let fullRes = PixelBufferAdapter.normalizedCGImage(from: image,
                                                                   maxDimension: 0,
-                                                                  ciContext: self.ciContext) {
+                                                                  ciContext: self.runtime.ciContext) {
                 (coreQRCodes, visionCandidates, qrEngineFailed) = self.runImagePassSync(
                     cgImage: fullRes.cgImage,
                     runCoreQR: runCoreQR,
@@ -149,10 +141,10 @@ internal final class ScanEngine {
 
         if runCoreQR {
             group.enter()
-            qrQueue.async { [weak self] in
+            runtime.qrQueue.async { [weak self] in
                 defer { group.leave() }
                 guard let self else { return }
-                guard let bridge = self.ensureQRBridge() else {
+                guard let bridge = self.runtime.ensureQRBridge() else {
                     qrEngineFailed = true
                     return
                 }
@@ -167,15 +159,15 @@ internal final class ScanEngine {
 
         if !symbologies.isEmpty {
             group.enter()
-            visionQueue.async { [weak self] in
+            runtime.visionQueue.async { [weak self] in
                 defer { group.leave() }
                 guard let self else { return }
-                visionCandidates = self.enhancementPlugin.decode(pixelBuffer: pixelBuffer,
-                                                                 symbologies: symbologies)
+                visionCandidates = self.runtime.enhancementPlugin.decode(pixelBuffer: pixelBuffer,
+                                                                         symbologies: symbologies)
             }
         }
 
-        group.notify(queue: coordinatorQueue) { [weak self] in
+        group.notify(queue: runtime.coordinatorQueue) { [weak self] in
             guard let self else { return }
             self.streamLock.withLock {
                 self.streamBusy = false
@@ -231,7 +223,7 @@ internal final class ScanEngine {
 
         if options.shouldRunQREngine {
             group.enter()
-            qrQueue.async { [weak self] in
+            runtime.qrQueue.async { [weak self] in
                 defer { group.leave() }
                 guard let self else { return }
                 qrCodes = self.detectQR(in: pixelBuffer)
@@ -240,15 +232,15 @@ internal final class ScanEngine {
 
         if !symbologies.isEmpty {
             group.enter()
-            visionQueue.async { [weak self] in
+            runtime.visionQueue.async { [weak self] in
                 defer { group.leave() }
                 guard let self else { return }
-                visionCandidates = self.enhancementPlugin.decode(pixelBuffer: pixelBuffer,
-                                                                 symbologies: symbologies)
+                visionCandidates = self.runtime.enhancementPlugin.decode(pixelBuffer: pixelBuffer,
+                                                                         symbologies: symbologies)
             }
         }
 
-        group.notify(queue: coordinatorQueue) {
+        group.notify(queue: runtime.coordinatorQueue) {
             let fused = ScanResultFusionEngine.fuse(coreQRCodes: qrCodes,
                                                     visionCandidates: visionCandidates)
             completion(fused)
@@ -263,7 +255,7 @@ internal final class ScanEngine {
 
         if options.shouldRunQREngine {
             group.enter()
-            qrQueue.async {
+            runtime.qrQueue.async {
                 qrCodes = self.detectQR(in: pixelBuffer)
                 group.leave()
             }
@@ -271,9 +263,9 @@ internal final class ScanEngine {
 
         if !symbologies.isEmpty {
             group.enter()
-            visionQueue.async {
-                visionCandidates = self.enhancementPlugin.decode(pixelBuffer: pixelBuffer,
-                                                                 symbologies: symbologies)
+            runtime.visionQueue.async {
+                visionCandidates = self.runtime.enhancementPlugin.decode(pixelBuffer: pixelBuffer,
+                                                                         symbologies: symbologies)
                 group.leave()
             }
         }
@@ -283,19 +275,8 @@ internal final class ScanEngine {
                                            visionCandidates: visionCandidates)
     }
 
-    private func ensureQRBridge() -> CGScanQRBridge? {
-        qrBridgeLock.withLock {
-            if let existing = qrBridge {
-                return existing
-            }
-            let created = CGScanQRBridge()
-            qrBridge = created
-            return created
-        }
-    }
-
     private func detectQR(in pixelBuffer: CVPixelBuffer) -> [CGScanCode] {
-        guard let bridge = ensureQRBridge() else { return [] }
+        guard let bridge = runtime.ensureQRBridge() else { return [] }
         let imageSize = CGSize(width: CVPixelBufferGetWidth(pixelBuffer),
                                height: CVPixelBufferGetHeight(pixelBuffer))
         var unsupported: ObjCBool = false
@@ -315,9 +296,9 @@ internal final class ScanEngine {
 
         if runCoreQR {
             group.enter()
-            qrQueue.async {
+            runtime.qrQueue.async {
                 defer { group.leave() }
-                guard let bridge = self.ensureQRBridge() else {
+                guard let bridge = self.runtime.ensureQRBridge() else {
                     qrEngineFailed = true
                     return
                 }
@@ -328,9 +309,9 @@ internal final class ScanEngine {
 
         if !symbologies.isEmpty {
             group.enter()
-            visionQueue.async {
+            runtime.visionQueue.async {
                 defer { group.leave() }
-                visionCandidates = self.enhancementPlugin.decode(cgImage: cgImage, symbologies: symbologies)
+                visionCandidates = self.runtime.enhancementPlugin.decode(cgImage: cgImage, symbologies: symbologies)
             }
         }
 

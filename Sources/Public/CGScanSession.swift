@@ -43,12 +43,12 @@ internal final class CGScanSession: NSObject {
 
     private let options: CGScanOptions
     private let camera: CameraSessionManager
-    private let engine = ScanEngine()
+    internal let engine = ScanEngine()
     private let zoomController: AutoZoomController
     private let motionMonitor = DeviceMotionStabilityMonitor()
     private let aggregator: CGScanAggregatorBridge
     private let lumaAnalyzer = CGScanLumaBridge()
-    private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+    private var ciContext: CIContext { engine.ciContext }
 
     private let freezeQueue = DispatchQueue(label: "com.cgscankit.session.freeze", qos: .userInitiated)
 
