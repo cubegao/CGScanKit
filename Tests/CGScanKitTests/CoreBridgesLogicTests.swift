@@ -52,8 +52,27 @@ final class CoreBridgesLogicTests: XCTestCase {
                                  isRamping: false,
                                  now: 2.0)
         XCTAssertEqual(cmd1.action, .rampTo)
+        XCTAssertEqual(cmd1.rampRate, 12.0, accuracy: 1e-4)
         XCTAssertGreaterThan(cmd1.targetZoom, 1.5)
         XCTAssertLessThanOrEqual(cmd1.targetZoom, 4.0)
+
+        // Cooldown (0.25s): blocked at +0.15s, allowed again at +0.26s
+        let cooldownBlocked = bridge.update(withRects: [smallCentered],
+                                            decodedFlags: [NSNumber(value: false)],
+                                            viewportSize: viewport,
+                                            currentZoom: 1.5,
+                                            isRamping: false,
+                                            now: 2.15)
+        XCTAssertEqual(cooldownBlocked.action, .none)
+
+        let afterCooldown = bridge.update(withRects: [smallCentered],
+                                          decodedFlags: [NSNumber(value: false)],
+                                          viewportSize: viewport,
+                                          currentZoom: 1.5,
+                                          isRamping: false,
+                                          now: 2.26)
+        XCTAssertEqual(afterCooldown.action, .rampTo)
+        XCTAssertEqual(afterCooldown.rampRate, 12.0, accuracy: 1e-4)
 
         // While ramping, if target drifts to safe-area edge, should issue cancelRamp (edge brake).
         let nearEdge = NSValue(cgRect: CGRect(x: 10, y: 385, width: 30, height: 30))
@@ -62,7 +81,7 @@ final class CoreBridgesLogicTests: XCTestCase {
                                      viewportSize: viewport,
                                      currentZoom: 1.8,
                                      isRamping: true,
-                                     now: 2.1)
+                                     now: 2.30)
         XCTAssertEqual(brakeCmd.action, .cancelRamp)
 
         // Manual override disables automatic zoom until reset.
