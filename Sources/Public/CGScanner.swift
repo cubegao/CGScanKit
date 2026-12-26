@@ -31,8 +31,8 @@ public final class CGScanner: NSObject {
     /// Shared global scanner instance.
     public static let shared = CGScanner()
 
-    /// Semantic SDK version string (e.g. `"1.0.0"`).
-    public static let sdkVersion: String = "1.0.0"
+    /// Semantic SDK version string (e.g. `"2.0.0"`).
+    public static let sdkVersion: String = "2.0.0"
 
     /// Error domain used by `CGScanError` and bridged `NSError` instances.
     public static let errorDomain: String = "com.cgscankit.error"

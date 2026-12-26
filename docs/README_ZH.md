@@ -51,14 +51,14 @@
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/cubegao/CGScankit.git", from: "1.0.0")
+    .package(url: "https://github.com/cubegao/CGScankit.git", from: "2.0.0")
 ]
 ```
 
 ### CocoaPods
 
 ```ruby
-pod 'CGScanKit', :git => 'https://github.com/cubegao/CGScankit.git', :tag => '1.0.0'
+pod 'CGScanKit', :git => 'https://github.com/cubegao/CGScankit.git', :tag => '2.0.0'
 ```
 
 > 请在宿主 App 的 `Info.plist` 中添加相机权限声明 `NSCameraUsageDescription`。
