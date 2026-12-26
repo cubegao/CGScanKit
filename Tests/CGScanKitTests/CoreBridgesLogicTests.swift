@@ -36,6 +36,58 @@ final class CoreBridgesLogicTests: XCTestCase {
         XCTAssertEqual(edgeScale, 1.0, accuracy: 1e-4)
     }
 
+    func testZoomIgnoresBottomOutOfSafeDistractorWhenCenterCodeExists() {
+        // Real-world case: centered small QR + low-edge/bottom distractor outside safe area (y > 0.80)
+        let centerQR = NSValue(cgRect: CGRect(x: 0.46, y: 0.46, width: 0.08, height: 0.08))
+        let bottomDistractor = NSValue(cgRect: CGRect(x: 0.45, y: 0.84, width: 0.08, height: 0.08))
+
+        let scale = CGScanZoomBridge.recommendedZoomScale(
+            forNormalizedRects: [centerQR, bottomDistractor],
+            decodedFlags: [NSNumber(value: false), NSNumber(value: false)],
+            maxMultiplier: 4.0
+        )
+        XCTAssertGreaterThan(scale, 3.0, "Bottom out-of-safe distractor must not block center code zoom")
+        XCTAssertLessThanOrEqual(scale, 4.0)
+
+        // During ramping, bottom distractor must NOT trigger false edge brake while center code is well inside safe area.
+        let bridge = CGScanZoomBridge(enabled: true, maxZoomMultiplier: 4.0)
+        bridge.configureDevice(withBaseZoom: 1.0, minZoom: 1.0, maxZoom: 10.0, now: 1.0)
+        bridge.setRunning(true, now: 1.0)
+        let viewport = CGSize(width: 400, height: 800)
+        let centerPx = NSValue(cgRect: CGRect(x: 184, y: 368, width: 32, height: 32))
+        let bottomPx = NSValue(cgRect: CGRect(x: 180, y: 672, width: 32, height: 32))
+        let rampCheck = bridge.update(withRects: [centerPx, bottomPx],
+                                      decodedFlags: [NSNumber(value: false), NSNumber(value: false)],
+                                      viewportSize: viewport,
+                                      currentZoom: 1.6,
+                                      isRamping: true,
+                                      now: 2.0)
+        XCTAssertEqual(rampCheck.action, .none, "Bottom out-of-safe distractor should not cancel ramp")
+    }
+
+    func testZoomMultiCodeCompactClusterAndWideSpreadFallback() {
+        // Compact pair near center -> zoom whole cluster together (both remain inside safe area)
+        let leftCenter = NSValue(cgRect: CGRect(x: 0.36, y: 0.46, width: 0.08, height: 0.08))
+        let rightCenter = NSValue(cgRect: CGRect(x: 0.56, y: 0.46, width: 0.08, height: 0.08))
+        let clusterScale = CGScanZoomBridge.recommendedZoomScale(
+            forNormalizedRects: [leftCenter, rightCenter],
+            decodedFlags: [NSNumber(value: false), NSNumber(value: false)],
+            maxMultiplier: 4.0
+        )
+        XCTAssertGreaterThan(clusterScale, 2.0)
+        XCTAssertLessThan(clusterScale, 3.0)
+
+        // Center code + near-bottom-safe-edge code inside safe area -> union < 1.35x, should fall back to center code
+        let centerQR = NSValue(cgRect: CGRect(x: 0.46, y: 0.46, width: 0.08, height: 0.08))
+        let nearBottomEdgeInSafe = NSValue(cgRect: CGRect(x: 0.46, y: 0.72, width: 0.07, height: 0.07))
+        let fallbackScale = CGScanZoomBridge.recommendedZoomScale(
+            forNormalizedRects: [centerQR, nearBottomEdgeInSafe],
+            decodedFlags: [NSNumber(value: false), NSNumber(value: false)],
+            maxMultiplier: 4.0
+        )
+        XCTAssertGreaterThan(fallbackScale, 3.0, "Wide-spread in-safe codes should fall back to zooming center code")
+    }
+
     func testZoomBridgeOneShotRampEdgeBrakeAndManualOverride() {
         let bridge = CGScanZoomBridge(enabled: true, maxZoomMultiplier: 4.0)
         bridge.configureDevice(withBaseZoom: 1.0, minZoom: 1.0, maxZoom: 10.0, now: 1.0)

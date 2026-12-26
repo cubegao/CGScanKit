@@ -41,16 +41,21 @@ final class AutoZoomAndMotionTests: XCTestCase {
         XCTAssertTrue(monitor.shouldAllowDecode(zoomFactor: 1.0, now: 10.67))
     }
 
-    func testAutoZoomPrimaryFocusPointSelectsSmallestUndecodedTarget() {
-        let decoded = AutoZoomTarget(rect: CGRect(x: 10, y: 10, width: 20, height: 20), isDecoded: true)
-        let largerUndecoded = AutoZoomTarget(rect: CGRect(x: 100, y: 100, width: 80, height: 80), isDecoded: false)
-        let smallestUndecoded = AutoZoomTarget(rect: CGRect(x: 200, y: 300, width: 40, height: 40), isDecoded: false)
+    func testAutoZoomPrimaryFocusPointPrefersInSafeCenterOverBottomDistractor() {
+        let viewport = CGSize(width: 400, height: 800)
+        let decoded = AutoZoomTarget(rect: CGRect(x: 190, y: 390, width: 20, height: 20), isDecoded: true)
+        let centerUndecoded = AutoZoomTarget(rect: CGRect(x: 180, y: 380, width: 40, height: 40), isDecoded: false)
+        // Smaller distractor located in bottom out-of-safe area (y > 640)
+        let bottomDistractor = AutoZoomTarget(rect: CGRect(x: 190, y: 700, width: 24, height: 24), isDecoded: false)
 
-        let focusPoint = AutoZoomController.primaryFocusPoint(for: [decoded, largerUndecoded, smallestUndecoded])
-        XCTAssertEqual(focusPoint?.x ?? -1, 220, accuracy: 1e-4)
-        XCTAssertEqual(focusPoint?.y ?? -1, 320, accuracy: 1e-4)
+        let focusPoint = AutoZoomController.primaryFocusPoint(
+            for: [decoded, bottomDistractor, centerUndecoded],
+            viewportSize: viewport
+        )
+        XCTAssertEqual(focusPoint?.x ?? -1, 200, accuracy: 1e-4)
+        XCTAssertEqual(focusPoint?.y ?? -1, 400, accuracy: 1e-4)
 
         // All decoded -> no focus point override
-        XCTAssertNil(AutoZoomController.primaryFocusPoint(for: [decoded]))
+        XCTAssertNil(AutoZoomController.primaryFocusPoint(for: [decoded], viewportSize: viewport))
     }
 }
