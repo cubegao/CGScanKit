@@ -171,12 +171,12 @@ public final class CGScanResultOverlayView: UIView {
         setNeedsLayout()
         layoutIfNeeded()
 
-        dotButton.transform = CGAffineTransform(scaleX: 0.35, y: 0.35)
+        dotButton.transform = CGAffineTransform(scaleX: 0.25, y: 0.25)
         dotButton.alpha = 0
-        UIView.animate(withDuration: 0.12,
+        UIView.animate(withDuration: 0.36,
                        delay: 0,
-                       usingSpringWithDamping: 0.78,
-                       initialSpringVelocity: 0.8,
+                       usingSpringWithDamping: 0.68,
+                       initialSpringVelocity: 0.5,
                        options: [.curveEaseOut]) {
             self.dimView.alpha = 1
             dotButton.transform = .identity
