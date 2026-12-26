@@ -218,6 +218,21 @@ internal final class ScanEngine {
                           onEarlyQRCodes: (([CGScanCode]) -> Void)? = nil,
                           completion: @escaping ([CGScanCode]) -> Void) {
         let symbologies = options.resolvedSymbologies
+        let allowEarlySingleExit = !options.enableMultiCodeSelection && !options.enableContinuousScanning
+        let deliveryLock = UnfairLock()
+        var delivered = false
+
+        let deliverOnce: ([CGScanCode]) -> Void = { codes in
+            let shouldDeliver = deliveryLock.withLock { () -> Bool in
+                guard !delivered else { return false }
+                delivered = true
+                return true
+            }
+            if shouldDeliver {
+                completion(codes)
+            }
+        }
+
         let group = DispatchGroup()
         var qrCodes: [CGScanCode] = []
         var visionCandidates: [ScanPluginCandidate] = []
@@ -229,6 +244,13 @@ internal final class ScanEngine {
                 guard let self else { return }
                 let detected = self.detectQR(in: pixelBuffer)
                 qrCodes = detected
+                if allowEarlySingleExit, detected.contains(where: \.isDecoded) {
+                    let fused = ScanResultFusionEngine.fuse(coreQRCodes: detected, visionCandidates: [])
+                    if fused.contains(where: \.isDecoded) {
+                        deliverOnce(fused)
+                        return
+                    }
+                }
                 if let onEarlyQRCodes, detected.contains(where: { !$0.isDecoded }) {
                     onEarlyQRCodes(detected)
                 }
@@ -240,15 +262,22 @@ internal final class ScanEngine {
             runtime.visionQueue.async { [weak self] in
                 defer { group.leave() }
                 guard let self else { return }
-                visionCandidates = self.runtime.enhancementPlugin.decode(pixelBuffer: pixelBuffer,
-                                                                         symbologies: symbologies)
+                let candidates = self.runtime.enhancementPlugin.decode(pixelBuffer: pixelBuffer,
+                                                                       symbologies: symbologies)
+                visionCandidates = candidates
+                if allowEarlySingleExit, !candidates.isEmpty {
+                    let fused = ScanResultFusionEngine.fuse(coreQRCodes: [], visionCandidates: candidates)
+                    if fused.contains(where: \.isDecoded) {
+                        deliverOnce(fused)
+                    }
+                }
             }
         }
 
         group.notify(queue: runtime.coordinatorQueue) {
             let fused = ScanResultFusionEngine.fuse(coreQRCodes: qrCodes,
                                                     visionCandidates: visionCandidates)
-            completion(fused)
+            deliverOnce(fused)
         }
     }
 

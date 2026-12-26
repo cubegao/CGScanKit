@@ -58,4 +58,37 @@ final class AutoZoomAndMotionTests: XCTestCase {
         // All decoded -> no focus point override
         XCTAssertNil(AutoZoomController.primaryFocusPoint(for: [decoded], viewportSize: viewport))
     }
+
+    func testMotionMonitorStaysStableUnderMildHandTremorAt4xZoom() {
+        let monitor = DeviceMotionStabilityMonitor()
+        monitor.setRunningForTesting(true)
+        // Update zoom factor to 4.0x
+        XCTAssertTrue(monitor.shouldAllowDecode(zoomFactor: 4.0, now: 1.0))
+
+        // Mild tremor (1.0 rad/s) at 4x zoom (weight 1.25 -> effective 1.25 < 1.45) should NOT block decode
+        monitor.processSample(rotationMag: 1.0, accelMag: 0.15, now: 1.02)
+        XCTAssertTrue(monitor.shouldAllowDecode(zoomFactor: 4.0, now: 1.03))
+    }
+
+    func testHasInSafeUndecodedCandidateIgnoresBottomOutOfSafeDistractor() {
+        let viewSize = CGSize(width: 400, height: 800)
+        let imageSize = CGSize(width: 400, height: 800)
+        let bottomOutOfSafe = CGScanCode(text: nil,
+                                         symbology: .qr,
+                                         isDecoded: false,
+                                         normalizedRect: CGRect(x: 0.45, y: 0.85, width: 0.08, height: 0.08),
+                                         pixelRect: CGRect(x: 180, y: 680, width: 32, height: 32),
+                                         cornerPoints: [],
+                                         imageSize: imageSize)
+        XCTAssertFalse(CGScanSession.hasInSafeUndecodedCandidate(codes: [bottomOutOfSafe], viewSize: viewSize))
+
+        let centerInSafe = CGScanCode(text: nil,
+                                      symbology: .qr,
+                                      isDecoded: false,
+                                      normalizedRect: CGRect(x: 0.45, y: 0.45, width: 0.08, height: 0.08),
+                                      pixelRect: CGRect(x: 180, y: 360, width: 32, height: 32),
+                                      cornerPoints: [],
+                                      imageSize: imageSize)
+        XCTAssertTrue(CGScanSession.hasInSafeUndecodedCandidate(codes: [bottomOutOfSafe, centerInSafe], viewSize: viewSize))
+    }
 }

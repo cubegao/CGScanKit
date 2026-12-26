@@ -46,8 +46,8 @@ internal final class DeviceMotionStabilityMonitor {
     internal static let fallbackDecodeInterval: CFTimeInterval = 0.14
     internal static let severeShakeRotationCutoff: Double = 2.8
 
-    private static let zoomWeightSlope: Double = 0.30
-    private static let maxZoomWeight: Double = 1.8
+    private static let zoomWeightSlope: Double = 0.10
+    private static let maxZoomWeight: Double = 1.25
 
     private let motionManager = CMMotionManager()
     private let motionQueue: OperationQueue = {

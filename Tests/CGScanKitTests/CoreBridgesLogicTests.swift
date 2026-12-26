@@ -182,23 +182,29 @@ final class CoreBridgesLogicTests: XCTestCase {
         XCTAssertEqual(d0.type, .confirmSingle)
         XCTAssertEqual(singleAgg.settledKeys(at: 10.0), ["1|HELLO"])
 
-        // Multi-code enabled -> quick timer for single, then confirms single on timer
+        // Multi-code enabled with single decoded code & NO undecoded candidates -> 0ms immediate confirmation
         let multiAgg = CGScanAggregatorBridge(multiCodeEnabled: true)
         let d1 = multiAgg.feedDecodedKeys(["1|A"], hasUndecodedCandidates: false, isZooming: false, now: 20.0)
-        XCTAssertEqual(d1.type, .scheduleTimer)
-        XCTAssertGreaterThan(d1.nextDelay, 0)
+        XCTAssertEqual(d1.type, .confirmSingle)
 
-        let d2 = multiAgg.onTimer(withIsZooming: false, now: 20.15)
-        XCTAssertEqual(d2.type, .confirmSingle)
+        // Multi-code enabled with single decoded code & in-safe undecoded candidate -> short wait (0.22s cap)
+        multiAgg.reset()
+        let dWait = multiAgg.feedDecodedKeys(["1|A"], hasUndecodedCandidates: true, isZooming: false, now: 25.0)
+        XCTAssertEqual(dWait.type, .scheduleTimer)
+        XCTAssertLessThanOrEqual(dWait.nextDelay, 0.23)
 
-        // Two distinct codes -> settles and confirms multiple after quiet window
+        let dWaitConfirm = multiAgg.onTimer(withIsZooming: false, now: 25.23)
+        XCTAssertEqual(dWaitConfirm.type, .confirmSingle)
+
+        // Two distinct codes -> settles and confirms multiple after 0.12s quiet window
         multiAgg.reset()
         let m1 = multiAgg.feedDecodedKeys(["1|A", "1|B"], hasUndecodedCandidates: false, isZooming: false, now: 30.0)
         XCTAssertEqual(m1.type, .scheduleTimer)
+        XCTAssertLessThanOrEqual(m1.nextDelay, 0.13)
 
-        let m2 = multiAgg.onTimer(withIsZooming: false, now: 30.25)
+        let m2 = multiAgg.onTimer(withIsZooming: false, now: 30.14)
         XCTAssertEqual(m2.type, .confirmMultiple)
-        XCTAssertEqual(Set(multiAgg.settledKeys(at: 30.25)), Set(["1|A", "1|B"]))
+        XCTAssertEqual(Set(multiAgg.settledKeys(at: 30.14)), Set(["1|A", "1|B"]))
     }
 
     func testAggregatorSpatialClusteringSeparatesIdenticalCodesInSameFrame() {

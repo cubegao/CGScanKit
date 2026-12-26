@@ -71,6 +71,7 @@ public final class CGScannerViewController: UIViewController {
     private var isLowLight = false
     private var scanStartTime: CFTimeInterval = 0
     private var previousSystemNavBarHidden: Bool?
+    private let singleImpactGenerator = UIImpactFeedbackGenerator(style: .medium)
     internal var managedByFacade = false
 
     public var isTorchAvailable: Bool { session.isTorchAvailable }
@@ -152,6 +153,9 @@ public final class CGScannerViewController: UIViewController {
         scanOverlay.setTorchState(isOn: session.isTorchOn, isLowLight: false)
         scanOverlay.startScanLineAnimation()
         scanStartTime = CACurrentMediaTime()
+        if uiConfig.enableHapticFeedback {
+            singleImpactGenerator.prepare()
+        }
         session.resume()
     }
 
@@ -311,6 +315,9 @@ public final class CGScannerViewController: UIViewController {
         guard !hasStarted else { return }
         hasStarted = true
         scanStartTime = CACurrentMediaTime()
+        if uiConfig.enableHapticFeedback {
+            singleImpactGenerator.prepare()
+        }
         session.start()
         scanOverlay.startScanLineAnimation()
     }
@@ -336,7 +343,7 @@ public final class CGScannerViewController: UIViewController {
         guard !isCompleted else { return }
         let elapsedMs = max(0, (CACurrentMediaTime() - scanStartTime) * 1000.0)
         if uiConfig.enableHapticFeedback {
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            singleImpactGenerator.impactOccurred()
         }
         debugOverlay.update(markers: [])
         scanOverlay.stopScanLineAnimation()

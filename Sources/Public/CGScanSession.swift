@@ -73,6 +73,8 @@ internal final class CGScanSession: NSObject {
     private var latestCodeByKey: [String: CGScanCode] = [:]
     private var decisionWorkItem: DispatchWorkItem?
     private var isSessionSettled = false
+    private var pendingPostZoomFocusCheck = false
+    private var postZoomUndecodedFrames = 0
 
     private let publishInterval: CFTimeInterval = 0.08
 
@@ -108,10 +110,10 @@ internal final class CGScanSession: NSObject {
                 self.delegate?.scanSession(self, didChangeZoomFactor: factor, isUserInitiated: isUserInitiated)
             }
         }
-        zoomController.onAutoZoomWillStart = { [weak self] viewPoint in
+        zoomController.onAutoZoomWillStart = { [weak self] _ in
             guard let self else { return }
-            let devicePoint = self.previewLayer.captureDevicePointConverted(fromLayerPoint: viewPoint)
-            self.camera.focusContinuously(at: devicePoint)
+            self.pendingPostZoomFocusCheck = true
+            self.postZoomUndecodedFrames = 0
         }
         motionMonitor.onBecameUnstable = { [weak self] in
             self?.handleDeviceShakeStarted()
@@ -244,6 +246,8 @@ internal final class CGScanSession: NSObject {
 
     private func resetAggregationState() {
         isSessionSettled = false
+        pendingPostZoomFocusCheck = false
+        postZoomUndecodedFrames = 0
         latestCodeByKey.removeAll()
         decisionWorkItem?.cancel()
         decisionWorkItem = nil
@@ -340,6 +344,7 @@ internal final class CGScanSession: NSObject {
                 return AutoZoomTarget(rect: rect, isDecoded: code.isDecoded)
             }
             self.zoomController.update(targets: zoomTargets, viewportSize: viewSize)
+            self.maybeAssistPostZoomFocus(codes: codes, zoomTargets: zoomTargets, viewSize: viewSize)
             if self.options.enableContinuousScanning {
                 let decoded = codes.filter(\.isDecoded)
                 if !decoded.isEmpty {
@@ -349,17 +354,42 @@ internal final class CGScanSession: NSObject {
                     }
                 }
             } else {
-                self.handleDetections(codes)
+                self.handleDetections(codes, viewSize: viewSize)
             }
         }
     }
 
-    private func handleDetections(_ codes: [CGScanCode]) {
+    /// Assists focus only if auto-zoom has finished ramping and the code still fails to decode,
+    /// avoiding unnecessary focus-hunting on scenes that are already sharp after digital zoom.
+    private func maybeAssistPostZoomFocus(codes: [CGScanCode],
+                                          zoomTargets: [AutoZoomTarget],
+                                          viewSize: CGSize) {
+        guard pendingPostZoomFocusCheck else { return }
+        if codes.contains(where: \.isDecoded) {
+            pendingPostZoomFocusCheck = false
+            postZoomUndecodedFrames = 0
+            return
+        }
+        guard !zoomController.isActivelyZooming else { return }
+        guard zoomTargets.contains(where: { !$0.isDecoded }) else { return }
+
+        postZoomUndecodedFrames += 1
+        if postZoomUndecodedFrames >= 1 {
+            pendingPostZoomFocusCheck = false
+            postZoomUndecodedFrames = 0
+            if let focusViewPoint = AutoZoomController.primaryFocusPoint(for: zoomTargets, viewportSize: viewSize) {
+                let devicePoint = previewLayer.captureDevicePointConverted(fromLayerPoint: focusViewPoint)
+                camera.focusContinuously(at: devicePoint)
+            }
+        }
+    }
+
+    private func handleDetections(_ codes: [CGScanCode], viewSize: CGSize) {
         let now = CACurrentMediaTime()
         var decodedCodes: [CGScanCode] = []
         var baseKeys: [String] = []
         var centerPoints: [NSValue] = []
-        let hasUndecoded = codes.contains(where: { !$0.isDecoded })
+        let hasUndecoded = Self.hasInSafeUndecodedCandidate(codes: codes, viewSize: viewSize)
 
         for code in codes where code.isDecoded {
             guard let baseKey = code.contentKey else { continue }
@@ -441,14 +471,13 @@ internal final class CGScanSession: NSObject {
         decisionWorkItem = nil
         aggregator.reset()
 
-        let (singleSnap, fallbackBuffer): (FrameSnapshot?, CVPixelBuffer?) = stateLock.withLock {
+        let singleSnap: FrameSnapshot? = stateLock.withLock {
             paused = true
             let snap = bestSingleFrame
-            let fallback = lastDecodedFrame ?? lastFrame
             bestSingleFrame = nil
             bestMultiFrame = nil
             lastDecodedFrame = nil
-            return (snap, fallback)
+            return snap
         }
 
         motionMonitor.stop()
@@ -456,22 +485,35 @@ internal final class CGScanSession: NSObject {
         camera.stop()
 
         if let frameHandler = onSingleCodeWithFrozenFrame {
+            // Avoid synchronous 1080p NV12 -> UIImage rendering on the hot path:
+            // stopping the capture session freezes `previewLayer` immediately so the
+            // confirmation dot can animate on this exact frame with zero delay.
             let matchedCode = singleSnap?.codes.first(where: { $0.contentKey == code.contentKey }) ?? code
-            let chosenBuffer = (singleSnap?.codes.contains(where: { $0.contentKey == code.contentKey }) == true)
-                ? singleSnap?.pixelBuffer
-                : fallbackBuffer
-
-            freezeQueue.async { [weak self] in
-                guard let self else { return }
-                let frozenImage = chosenBuffer.flatMap { PixelBufferAdapter.makeUIImage(from: $0, ciContext: self.ciContext) }
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, self.isSessionSettled else { return }
-                    frameHandler(matchedCode, frozenImage)
-                }
-            }
+            frameHandler(matchedCode, nil)
         } else {
             delegate?.scanSession(self, didDetectSingleCode: code)
         }
+    }
+
+    internal static func hasInSafeUndecodedCandidate(codes: [CGScanCode], viewSize: CGSize) -> Bool {
+        let undecoded = codes.filter { !$0.isDecoded }
+        guard !undecoded.isEmpty else { return false }
+
+        if viewSize.width > 0, viewSize.height > 0 {
+            let safeRect = CGRect(x: viewSize.width * 0.10,
+                                  y: viewSize.height * 0.20,
+                                  width: viewSize.width * 0.80,
+                                  height: viewSize.height * 0.60)
+            return undecoded.contains { code in
+                let rect = CoordinateMapper.aspectFillRect(normalizedRect: code.normalizedRect,
+                                                           imageSize: code.imageSize,
+                                                           viewSize: viewSize)
+                return !rect.isNull && rect.width > 0 && rect.height > 0 && safeRect.contains(rect)
+            }
+        }
+
+        let normSafe = CGRect(x: 0.10, y: 0.20, width: 0.80, height: 0.60)
+        return undecoded.contains { normSafe.contains($0.normalizedRect) }
     }
 
     private func triggerMultiple(settledCodes: [CGScanCode]) {

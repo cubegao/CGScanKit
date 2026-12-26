@@ -154,6 +154,8 @@ public final class CGScanResultOverlayView: UIView {
         self.imageContentMode = contentMode
         imageView.contentMode = contentMode
         imageView.image = image
+        imageView.isHidden = (image == nil)
+        backgroundColor = (image != nil) ? .black : .clear
 
         dimView.isHidden = false
         dimView.alpha = 0
@@ -169,12 +171,12 @@ public final class CGScanResultOverlayView: UIView {
         setNeedsLayout()
         layoutIfNeeded()
 
-        dotButton.transform = CGAffineTransform(scaleX: 0.25, y: 0.25)
+        dotButton.transform = CGAffineTransform(scaleX: 0.35, y: 0.35)
         dotButton.alpha = 0
-        UIView.animate(withDuration: 0.36,
+        UIView.animate(withDuration: 0.12,
                        delay: 0,
-                       usingSpringWithDamping: 0.68,
-                       initialSpringVelocity: 0.5,
+                       usingSpringWithDamping: 0.78,
+                       initialSpringVelocity: 0.8,
                        options: [.curveEaseOut]) {
             self.dimView.alpha = 1
             dotButton.transform = .identity
@@ -187,7 +189,7 @@ public final class CGScanResultOverlayView: UIView {
             completion()
         }
         singleConfirmWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
     }
 
     /// Multi-code interactive selection: frozen frame + dim overlay + green arrow badges awaiting user tap.
@@ -199,6 +201,8 @@ public final class CGScanResultOverlayView: UIView {
         self.imageContentMode = contentMode
         imageView.contentMode = contentMode
         imageView.image = image
+        imageView.isHidden = (image == nil)
+        backgroundColor = (image != nil) ? .black : .clear
 
         dimView.isHidden = false
         resumeButton.isHidden = false
