@@ -44,7 +44,7 @@ internal final class CameraSessionManager: NSObject {
     private(set) var baseZoomFactor: CGFloat = 1.0
     private(set) var isRunning = false
 
-    init(lensPreference: CGScanCameraLensPreference = .wideAngle) {
+    init(lensPreference: CGScanCameraLensPreference = .autoMacroDualWide) {
         self.lensPreference = lensPreference
         super.init()
     }
@@ -73,90 +73,82 @@ internal final class CameraSessionManager: NSObject {
     }
 
     private func configureLocked() throws {
-        session.beginConfiguration()
-        defer { session.commitConfiguration() }
+        let selectedDevice: AVCaptureDevice
+        do {
+            session.beginConfiguration()
+            defer { session.commitConfiguration() }
 
-        if session.canSetSessionPreset(.hd1920x1080) {
-            session.sessionPreset = .hd1920x1080
-        }
+            if session.canSetSessionPreset(.hd1920x1080) {
+                session.sessionPreset = .hd1920x1080
+            }
 
-        guard let device = selectCaptureDevice() else {
-            throw CGScanError.cameraUnavailable("No back video capture device available.")
-        }
-        self.device = device
-        baseZoomFactor = Self.resolveBaseZoomFactor(for: device)
+            guard let device = selectCaptureDevice() else {
+                throw CGScanError.cameraUnavailable("No back video capture device available.")
+            }
+            selectedDevice = device
+            self.device = device
+            baseZoomFactor = Self.resolveBaseZoomFactor(for: device)
 
-        let input = try AVCaptureDeviceInput(device: device)
-        guard session.canAddInput(input) else {
-            throw CGScanError.cameraUnavailable("Unable to add camera input to capture session.")
-        }
-        session.addInput(input)
+            let input = try AVCaptureDeviceInput(device: device)
+            guard session.canAddInput(input) else {
+                throw CGScanError.cameraUnavailable("Unable to add camera input to capture session.")
+            }
+            session.addInput(input)
 
-        let output = AVCaptureVideoDataOutput()
-        output.alwaysDiscardsLateVideoFrames = true
-        output.videoSettings = [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
-        ]
-        output.setSampleBufferDelegate(self, queue: videoOutputQueue)
-        guard session.canAddOutput(output) else {
-            throw CGScanError.cameraUnavailable("Unable to add video data output to capture session.")
-        }
-        session.addOutput(output)
-        videoOutput = output
+            let output = AVCaptureVideoDataOutput()
+            output.alwaysDiscardsLateVideoFrames = true
+            output.videoSettings = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+            ]
+            output.setSampleBufferDelegate(self, queue: videoOutputQueue)
+            guard session.canAddOutput(output) else {
+                throw CGScanError.cameraUnavailable("Unable to add video data output to capture session.")
+            }
+            session.addOutput(output)
+            videoOutput = output
 
-        if let connection = output.connection(with: .video) {
-            if #available(iOS 17.0, *) {
-                if connection.isVideoRotationAngleSupported(90) {
-                    connection.videoRotationAngle = 90
+            if let connection = output.connection(with: .video) {
+                if #available(iOS 17.0, *) {
+                    if connection.isVideoRotationAngleSupported(90) {
+                        connection.videoRotationAngle = 90
+                    }
+                } else {
+                    connection.videoOrientation = .portrait
                 }
-            } else {
-                connection.videoOrientation = .portrait
             }
         }
 
-        try device.lockForConfiguration()
-        defer { device.unlockForConfiguration() }
+        // Configure device properties after committing the session configuration so the session
+        // preset does not overwrite focus, exposure, frame duration, or initial zoom settings.
+        try selectedDevice.lockForConfiguration()
+        defer { selectedDevice.unlockForConfiguration() }
 
-        if device.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.maxFrameRate >= 30 }) {
+        if selectedDevice.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.maxFrameRate >= 30 }) {
             let duration = CMTime(value: 1, timescale: 30)
             _ = CGScanPerformCatchingException {
-                device.activeVideoMinFrameDuration = duration
-                device.activeVideoMaxFrameDuration = duration
+                selectedDevice.activeVideoMinFrameDuration = duration
+                selectedDevice.activeVideoMaxFrameDuration = duration
             }
         }
 
-        if device.isFocusModeSupported(.continuousAutoFocus) {
+        if selectedDevice.activePrimaryConstituentDeviceSwitchingBehavior != .unsupported {
             _ = CGScanPerformCatchingException {
-                device.focusMode = .continuousAutoFocus
-            }
-        }
-        if device.isAutoFocusRangeRestrictionSupported {
-            _ = CGScanPerformCatchingException {
-                device.autoFocusRangeRestriction = .near
-            }
-        }
-        if device.isSmoothAutoFocusSupported {
-            _ = CGScanPerformCatchingException {
-                device.isSmoothAutoFocusEnabled = true
-            }
-        }
-        if device.isExposureModeSupported(.continuousAutoExposure) {
-            _ = CGScanPerformCatchingException {
-                device.exposureMode = .continuousAutoExposure
+                selectedDevice.setPrimaryConstituentDeviceSwitchingBehavior(.auto, restrictedSwitchingBehaviorConditions: [])
             }
         }
 
-        let zoom = min(max(baseZoomFactor, device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
+        applyDefaultFocusAndExposureLocked(on: selectedDevice)
+
+        let zoom = min(max(baseZoomFactor, selectedDevice.minAvailableVideoZoomFactor), selectedDevice.maxAvailableVideoZoomFactor)
         _ = CGScanPerformCatchingException {
-            device.isSubjectAreaChangeMonitoringEnabled = false
-            device.videoZoomFactor = zoom
+            selectedDevice.videoZoomFactor = zoom
         }
 
         NotificationCenter.default.removeObserver(self, name: .AVCaptureDeviceSubjectAreaDidChange, object: nil)
         NotificationCenter.default.addObserver(self,
                                                selector: #selector(handleSubjectAreaDidChange(_:)),
                                                name: .AVCaptureDeviceSubjectAreaDidChange,
-                                               object: device)
+                                               object: selectedDevice)
     }
 
     private func selectCaptureDevice() -> AVCaptureDevice? {
@@ -169,14 +161,37 @@ internal final class CameraSessionManager: NSObject {
                 ?? AVCaptureDevice.default(.builtInDualWideCamera, for: .video, position: .back)
                 ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
                 ?? AVCaptureDevice.default(for: .video)
+        case .autoMacroDualWide:
+            if let dualWide = AVCaptureDevice.default(.builtInDualWideCamera, for: .video, position: .back),
+               Self.supportsAutoMacro(dualWide) {
+                return dualWide
+            }
+            return AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
+                ?? AVCaptureDevice.default(for: .video)
         }
     }
 
+    internal static func supportsAutoMacro(_ device: AVCaptureDevice) -> Bool {
+        guard device.deviceType == .builtInDualWideCamera else { return false }
+        guard let ultraWide = device.constituentDevices.first(where: { $0.deviceType == .builtInUltraWideCamera }) else {
+            return false
+        }
+        return ultraWide.isFocusModeSupported(.continuousAutoFocus)
+            || ultraWide.isFocusModeSupported(.autoFocus)
+    }
+
     static func resolveBaseZoomFactor(for device: AVCaptureDevice) -> CGFloat {
-        switch device.deviceType {
+        resolveBaseZoomFactor(deviceType: device.deviceType,
+                              switchOverZoomFactors: device.virtualDeviceSwitchOverVideoZoomFactors)
+    }
+
+    internal static func resolveBaseZoomFactor(deviceType: AVCaptureDevice.DeviceType,
+                                               switchOverZoomFactors: [NSNumber]) -> CGFloat {
+        switch deviceType {
         case .builtInTripleCamera, .builtInDualWideCamera:
-            if let switchOver = device.virtualDeviceSwitchOverVideoZoomFactors.first {
-                return CGFloat(truncating: switchOver)
+            if let switchOver = switchOverZoomFactors.first {
+                let factor = CGFloat(truncating: switchOver)
+                return factor >= 1.0 ? factor : 1.0
             }
             return 1.0
         default:
@@ -281,31 +296,58 @@ internal final class CameraSessionManager: NSObject {
         }
     }
 
-    @objc private func handleSubjectAreaDidChange(_ notification: Notification) {
+    /// Resets focus and exposure to centered continuous near-biased autofocus with smooth autofocus disabled.
+    func resetFocusAndExposure() {
         sessionQueue.async { [weak self] in
-            guard let device = self?.device else { return }
+            guard let self, let device = self.device else { return }
             do {
                 try device.lockForConfiguration()
                 defer { device.unlockForConfiguration() }
-                _ = CGScanPerformCatchingException {
-                    device.isSubjectAreaChangeMonitoringEnabled = false
-                    let center = CGPoint(x: 0.5, y: 0.5)
-                    if device.isFocusPointOfInterestSupported {
-                        device.focusPointOfInterest = center
-                    }
-                    if device.isFocusModeSupported(.continuousAutoFocus) {
-                        device.focusMode = .continuousAutoFocus
-                    }
-                    if device.isExposurePointOfInterestSupported {
-                        device.exposurePointOfInterest = center
-                    }
-                    if device.isExposureModeSupported(.continuousAutoExposure) {
-                        device.exposureMode = .continuousAutoExposure
-                    }
-                }
+                self.applyDefaultFocusAndExposureLocked(on: device)
             } catch {
             }
         }
+    }
+
+    private func applyDefaultFocusAndExposureLocked(on device: AVCaptureDevice) {
+        let center = CGPoint(x: 0.5, y: 0.5)
+        _ = CGScanPerformCatchingException {
+            device.isSubjectAreaChangeMonitoringEnabled = false
+        }
+        if device.isFocusPointOfInterestSupported {
+            _ = CGScanPerformCatchingException {
+                device.focusPointOfInterest = center
+            }
+        }
+        if device.isFocusModeSupported(.continuousAutoFocus) {
+            _ = CGScanPerformCatchingException {
+                device.focusMode = .continuousAutoFocus
+            }
+        }
+        if device.isAutoFocusRangeRestrictionSupported {
+            _ = CGScanPerformCatchingException {
+                device.autoFocusRangeRestriction = .near
+            }
+        }
+        if device.isSmoothAutoFocusSupported {
+            _ = CGScanPerformCatchingException {
+                device.isSmoothAutoFocusEnabled = false
+            }
+        }
+        if device.isExposurePointOfInterestSupported {
+            _ = CGScanPerformCatchingException {
+                device.exposurePointOfInterest = center
+            }
+        }
+        if device.isExposureModeSupported(.continuousAutoExposure) {
+            _ = CGScanPerformCatchingException {
+                device.exposureMode = .continuousAutoExposure
+            }
+        }
+    }
+
+    @objc private func handleSubjectAreaDidChange(_ notification: Notification) {
+        resetFocusAndExposure()
     }
 }
 

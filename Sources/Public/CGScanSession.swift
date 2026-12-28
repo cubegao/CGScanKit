@@ -161,6 +161,7 @@ internal final class CGScanSession: NSObject {
         camera.start()
         zoomController.setSessionRunning(true)
         zoomController.reset(animated: false)
+        camera.resetFocusAndExposure()
         motionMonitor.start()
     }
 

@@ -28,6 +28,9 @@ import Foundation
     case wideAngle = 0
     /// Virtual triple/dual-wide camera when available (supports close-up macro on iPhone Pro models).
     case autoTripleOrDualWide = 1
+    /// Smart macro dual-wide camera when the ultra-wide constituent supports autofocus (iPhone 13 Pro+/16+);
+    /// excludes telephoto to avoid unintended telephoto switching during auto-zoom, and falls back to the wide-angle camera otherwise.
+    case autoMacroDualWide = 2
 }
 
 /// Recognition and camera behavior options.
@@ -36,8 +39,8 @@ public final class CGScanOptions: NSObject, NSCopying {
     /// Enabled symbologies as `NSNumber` wrapping `CGScanSymbology.rawValue`. Empty enables all default symbologies.
     public var enabledSymbologies: [NSNumber] = []
 
-    /// Camera lens selection strategy. Default is `.wideAngle`.
-    public var lensPreference: CGScanCameraLensPreference = .wideAngle
+    /// Camera lens selection strategy. Default is `.autoMacroDualWide`.
+    public var lensPreference: CGScanCameraLensPreference = .autoMacroDualWide
 
     /// Enable smooth automatic zoom for small or distant codes. Default is `true`.
     public var enableAutoZoom: Bool = true

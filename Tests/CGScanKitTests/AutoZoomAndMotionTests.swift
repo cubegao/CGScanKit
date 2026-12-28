@@ -3,6 +3,7 @@
 //  CGScanKitTests
 //
 
+import AVFoundation
 import CoreGraphics
 import Foundation
 import XCTest
@@ -90,5 +91,56 @@ final class AutoZoomAndMotionTests: XCTestCase {
                                       cornerPoints: [],
                                       imageSize: imageSize)
         XCTAssertTrue(CGScanSession.hasInSafeUndecodedCandidate(codes: [bottomOutOfSafe, centerInSafe], viewSize: viewSize))
+    }
+
+    func testDefaultOptionsUseAutoMacroDualWideAndPreserveLensPreferenceCompatibility() {
+        let options = CGScanOptions.defaultOptions()
+        XCTAssertEqual(options.lensPreference, .autoMacroDualWide)
+        XCTAssertEqual(CGScanCameraLensPreference.wideAngle.rawValue, 0)
+        XCTAssertEqual(CGScanCameraLensPreference.autoTripleOrDualWide.rawValue, 1)
+        XCTAssertEqual(CGScanCameraLensPreference.autoMacroDualWide.rawValue, 2)
+
+        options.lensPreference = .wideAngle
+        let copiedWide = options.copy() as? CGScanOptions
+        XCTAssertEqual(copiedWide?.lensPreference, .wideAngle)
+
+        options.lensPreference = .autoTripleOrDualWide
+        let copiedTriple = options.copy() as? CGScanOptions
+        XCTAssertEqual(copiedTriple?.lensPreference, .autoTripleOrDualWide)
+    }
+
+    func testResolveBaseZoomFactorForDualWideAndWideAngleDevices() {
+        XCTAssertEqual(
+            CameraSessionManager.resolveBaseZoomFactor(
+                deviceType: .builtInDualWideCamera,
+                switchOverZoomFactors: [NSNumber(value: 2.0)]
+            ),
+            2.0,
+            accuracy: 1e-4
+        )
+        XCTAssertEqual(
+            CameraSessionManager.resolveBaseZoomFactor(
+                deviceType: .builtInTripleCamera,
+                switchOverZoomFactors: [NSNumber(value: 2.0), NSNumber(value: 6.0)]
+            ),
+            2.0,
+            accuracy: 1e-4
+        )
+        XCTAssertEqual(
+            CameraSessionManager.resolveBaseZoomFactor(
+                deviceType: .builtInDualWideCamera,
+                switchOverZoomFactors: []
+            ),
+            1.0,
+            accuracy: 1e-4
+        )
+        XCTAssertEqual(
+            CameraSessionManager.resolveBaseZoomFactor(
+                deviceType: .builtInWideAngleCamera,
+                switchOverZoomFactors: [NSNumber(value: 2.0)]
+            ),
+            1.0,
+            accuracy: 1e-4
+        )
     }
 }
