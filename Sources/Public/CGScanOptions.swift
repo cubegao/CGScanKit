@@ -39,8 +39,8 @@ public final class CGScanOptions: NSObject, NSCopying {
     /// Enabled symbologies as `NSNumber` wrapping `CGScanSymbology.rawValue`. Empty enables all default symbologies.
     public var enabledSymbologies: [NSNumber] = []
 
-    /// Camera lens selection strategy. Default is `.autoMacroDualWide`.
-    public var lensPreference: CGScanCameraLensPreference = .autoMacroDualWide
+    /// Camera lens selection strategy. Default is `.wideAngle`.
+    public var lensPreference: CGScanCameraLensPreference = .wideAngle
 
     /// Enable smooth automatic zoom for small or distant codes. Default is `true`.
     public var enableAutoZoom: Bool = true

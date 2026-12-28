@@ -73,8 +73,6 @@ internal final class CGScanSession: NSObject {
     private var latestCodeByKey: [String: CGScanCode] = [:]
     private var decisionWorkItem: DispatchWorkItem?
     private var isSessionSettled = false
-    private var pendingPostZoomFocusCheck = false
-    private var postZoomUndecodedFrames = 0
 
     private let publishInterval: CFTimeInterval = 0.08
 
@@ -109,11 +107,6 @@ internal final class CGScanSession: NSObject {
                 guard let self else { return }
                 self.delegate?.scanSession(self, didChangeZoomFactor: factor, isUserInitiated: isUserInitiated)
             }
-        }
-        zoomController.onAutoZoomWillStart = { [weak self] _ in
-            guard let self else { return }
-            self.pendingPostZoomFocusCheck = true
-            self.postZoomUndecodedFrames = 0
         }
         motionMonitor.onBecameUnstable = { [weak self] in
             self?.handleDeviceShakeStarted()
@@ -247,8 +240,6 @@ internal final class CGScanSession: NSObject {
 
     private func resetAggregationState() {
         isSessionSettled = false
-        pendingPostZoomFocusCheck = false
-        postZoomUndecodedFrames = 0
         latestCodeByKey.removeAll()
         decisionWorkItem?.cancel()
         decisionWorkItem = nil
@@ -345,7 +336,6 @@ internal final class CGScanSession: NSObject {
                 return AutoZoomTarget(rect: rect, isDecoded: code.isDecoded)
             }
             self.zoomController.update(targets: zoomTargets, viewportSize: viewSize)
-            self.maybeAssistPostZoomFocus(codes: codes, zoomTargets: zoomTargets, viewSize: viewSize)
             if self.options.enableContinuousScanning {
                 let decoded = codes.filter(\.isDecoded)
                 if !decoded.isEmpty {
@@ -356,31 +346,6 @@ internal final class CGScanSession: NSObject {
                 }
             } else {
                 self.handleDetections(codes, viewSize: viewSize)
-            }
-        }
-    }
-
-    /// Assists focus only if auto-zoom has finished ramping and the code still fails to decode,
-    /// avoiding unnecessary focus-hunting on scenes that are already sharp after digital zoom.
-    private func maybeAssistPostZoomFocus(codes: [CGScanCode],
-                                          zoomTargets: [AutoZoomTarget],
-                                          viewSize: CGSize) {
-        guard pendingPostZoomFocusCheck else { return }
-        if codes.contains(where: \.isDecoded) {
-            pendingPostZoomFocusCheck = false
-            postZoomUndecodedFrames = 0
-            return
-        }
-        guard !zoomController.isActivelyZooming else { return }
-        guard zoomTargets.contains(where: { !$0.isDecoded }) else { return }
-
-        postZoomUndecodedFrames += 1
-        if postZoomUndecodedFrames >= 1 {
-            pendingPostZoomFocusCheck = false
-            postZoomUndecodedFrames = 0
-            if let focusViewPoint = AutoZoomController.primaryFocusPoint(for: zoomTargets, viewportSize: viewSize) {
-                let devicePoint = previewLayer.captureDevicePointConverted(fromLayerPoint: focusViewPoint)
-                camera.focusContinuously(at: devicePoint)
             }
         }
     }

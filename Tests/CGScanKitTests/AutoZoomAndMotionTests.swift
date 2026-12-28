@@ -42,24 +42,6 @@ final class AutoZoomAndMotionTests: XCTestCase {
         XCTAssertTrue(monitor.shouldAllowDecode(zoomFactor: 1.0, now: 10.67))
     }
 
-    func testAutoZoomPrimaryFocusPointPrefersInSafeCenterOverBottomDistractor() {
-        let viewport = CGSize(width: 400, height: 800)
-        let decoded = AutoZoomTarget(rect: CGRect(x: 190, y: 390, width: 20, height: 20), isDecoded: true)
-        let centerUndecoded = AutoZoomTarget(rect: CGRect(x: 180, y: 380, width: 40, height: 40), isDecoded: false)
-        // Smaller distractor located in bottom out-of-safe area (y > 640)
-        let bottomDistractor = AutoZoomTarget(rect: CGRect(x: 190, y: 700, width: 24, height: 24), isDecoded: false)
-
-        let focusPoint = AutoZoomController.primaryFocusPoint(
-            for: [decoded, bottomDistractor, centerUndecoded],
-            viewportSize: viewport
-        )
-        XCTAssertEqual(focusPoint?.x ?? -1, 200, accuracy: 1e-4)
-        XCTAssertEqual(focusPoint?.y ?? -1, 400, accuracy: 1e-4)
-
-        // All decoded -> no focus point override
-        XCTAssertNil(AutoZoomController.primaryFocusPoint(for: [decoded], viewportSize: viewport))
-    }
-
     func testMotionMonitorStaysStableUnderMildHandTremorAt4xZoom() {
         let monitor = DeviceMotionStabilityMonitor()
         monitor.setRunningForTesting(true)
@@ -93,16 +75,16 @@ final class AutoZoomAndMotionTests: XCTestCase {
         XCTAssertTrue(CGScanSession.hasInSafeUndecodedCandidate(codes: [bottomOutOfSafe, centerInSafe], viewSize: viewSize))
     }
 
-    func testDefaultOptionsUseAutoMacroDualWideAndPreserveLensPreferenceCompatibility() {
+    func testDefaultOptionsUseWideAngleAndPreserveLensPreferenceCompatibility() {
         let options = CGScanOptions.defaultOptions()
-        XCTAssertEqual(options.lensPreference, .autoMacroDualWide)
+        XCTAssertEqual(options.lensPreference, .wideAngle)
         XCTAssertEqual(CGScanCameraLensPreference.wideAngle.rawValue, 0)
         XCTAssertEqual(CGScanCameraLensPreference.autoTripleOrDualWide.rawValue, 1)
         XCTAssertEqual(CGScanCameraLensPreference.autoMacroDualWide.rawValue, 2)
 
-        options.lensPreference = .wideAngle
-        let copiedWide = options.copy() as? CGScanOptions
-        XCTAssertEqual(copiedWide?.lensPreference, .wideAngle)
+        options.lensPreference = .autoMacroDualWide
+        let copiedMacro = options.copy() as? CGScanOptions
+        XCTAssertEqual(copiedMacro?.lensPreference, .autoMacroDualWide)
 
         options.lensPreference = .autoTripleOrDualWide
         let copiedTriple = options.copy() as? CGScanOptions

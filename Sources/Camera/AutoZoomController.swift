@@ -59,9 +59,6 @@ internal final class AutoZoomController {
     private var isPinchUpdateScheduled = false
 
     var onZoomChanged: ((CGFloat, Bool) -> Void)?
-    /// Invoked on the caller thread right before an automatic zoom ramp starts,
-    /// passing the viewport focus point (center of the primary undecoded candidate).
-    var onAutoZoomWillStart: ((CGPoint) -> Void)?
 
     var isActivelyZooming: Bool {
         let (pinching, rampPending, dev) = stateLock.withLock {
@@ -193,9 +190,6 @@ internal final class AutoZoomController {
         case .none:
             break
         case .rampTo:
-            if let focusPoint = Self.primaryFocusPoint(for: targets, viewportSize: viewportSize) {
-                onAutoZoomWillStart?(focusPoint)
-            }
             queue.async { [weak self] in
                 guard let self else { return }
                 defer {
@@ -418,41 +412,6 @@ internal final class AutoZoomController {
                 self.setZoom(device, to: targetHardwareZoom, isUserInitiated: true)
             }
         }
-    }
-
-    internal static func primaryFocusPoint(for targets: [AutoZoomTarget],
-                                           viewportSize: CGSize = .zero) -> CGPoint? {
-        let undecoded = targets.filter {
-            !$0.isDecoded && !$0.rect.isNull && $0.rect.width > 0 && $0.rect.height > 0
-        }
-        guard !undecoded.isEmpty else { return nil }
-
-        if viewportSize.width > 0, viewportSize.height > 0 {
-            let safeRect = CGRect(x: viewportSize.width * 0.10,
-                                  y: viewportSize.height * 0.20,
-                                  width: viewportSize.width * 0.80,
-                                  height: viewportSize.height * 0.60)
-            let inSafe = undecoded.filter { safeRect.contains($0.rect) }
-            let pool = inSafe.isEmpty ? undecoded : inSafe
-            let cx = viewportSize.width * 0.5
-            let cy = viewportSize.height * 0.5
-            if let closest = pool.min(by: { a, b in
-                let adx = (a.rect.midX - cx) / viewportSize.width
-                let ady = (a.rect.midY - cy) / viewportSize.height
-                let bdx = (b.rect.midX - cx) / viewportSize.width
-                let bdy = (b.rect.midY - cy) / viewportSize.height
-                return (adx * adx + ady * ady) < (bdx * bdx + bdy * bdy)
-            }) {
-                return CGPoint(x: closest.rect.midX, y: closest.rect.midY)
-            }
-        }
-
-        guard let primary = undecoded.min(by: {
-            max($0.rect.width, $0.rect.height) < max($1.rect.width, $1.rect.height)
-        }) else {
-            return nil
-        }
-        return CGPoint(x: primary.rect.midX, y: primary.rect.midY)
     }
 
     internal static func clampHardwareZoom(_ desired: CGFloat,

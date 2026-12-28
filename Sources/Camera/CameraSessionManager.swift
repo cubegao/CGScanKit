@@ -44,7 +44,7 @@ internal final class CameraSessionManager: NSObject {
     private(set) var baseZoomFactor: CGFloat = 1.0
     private(set) var isRunning = false
 
-    init(lensPreference: CGScanCameraLensPreference = .autoMacroDualWide) {
+    init(lensPreference: CGScanCameraLensPreference = .wideAngle) {
         self.lensPreference = lensPreference
         super.init()
     }
@@ -137,7 +137,7 @@ internal final class CameraSessionManager: NSObject {
             }
         }
 
-        applyDefaultFocusAndExposureLocked(on: selectedDevice)
+        applyDefaultFocusAndExposureLocked(on: selectedDevice, resetPointOfInterest: false)
 
         let zoom = min(max(baseZoomFactor, selectedDevice.minAvailableVideoZoomFactor), selectedDevice.maxAvailableVideoZoomFactor)
         _ = CGScanPerformCatchingException {
@@ -272,49 +272,29 @@ internal final class CameraSessionManager: NSObject {
         }
     }
 
-    /// Lightweight continuous focus guidance used when auto-zoom locks onto a distant candidate code.
-    /// Keeps `.continuousAutoFocus` active and leaves exposure untouched to avoid darkening white QR backgrounds.
-    func focusContinuously(at devicePoint: CGPoint) {
-        let clamped = CGPoint(x: min(max(devicePoint.x, 0.05), 0.95),
-                              y: min(max(devicePoint.y, 0.05), 0.95))
-        sessionQueue.async { [weak self] in
-            guard let device = self?.device, device.isFocusPointOfInterestSupported else { return }
-            do {
-                try device.lockForConfiguration()
-                defer { device.unlockForConfiguration() }
-                _ = CGScanPerformCatchingException {
-                    device.focusPointOfInterest = clamped
-                    if device.isFocusModeSupported(.continuousAutoFocus) {
-                        device.focusMode = .continuousAutoFocus
-                    } else if device.isFocusModeSupported(.autoFocus) {
-                        device.focusMode = .autoFocus
-                    }
-                    device.isSubjectAreaChangeMonitoringEnabled = true
-                }
-            } catch {
-            }
-        }
-    }
-
-    /// Resets focus and exposure to centered continuous near-biased autofocus with smooth autofocus disabled.
+    /// Resets focus and exposure back to full-range continuous autofocus with smooth autofocus disabled.
+    /// Only recenters focus/exposure point of interest if a manual tap-to-focus had set a custom point.
     func resetFocusAndExposure() {
         sessionQueue.async { [weak self] in
             guard let self, let device = self.device else { return }
             do {
                 try device.lockForConfiguration()
                 defer { device.unlockForConfiguration() }
-                self.applyDefaultFocusAndExposureLocked(on: device)
+                let shouldRecenterPointOfInterest = device.isSubjectAreaChangeMonitoringEnabled
+                self.applyDefaultFocusAndExposureLocked(on: device,
+                                                        resetPointOfInterest: shouldRecenterPointOfInterest)
             } catch {
             }
         }
     }
 
-    private func applyDefaultFocusAndExposureLocked(on device: AVCaptureDevice) {
+    private func applyDefaultFocusAndExposureLocked(on device: AVCaptureDevice,
+                                                    resetPointOfInterest: Bool) {
         let center = CGPoint(x: 0.5, y: 0.5)
         _ = CGScanPerformCatchingException {
             device.isSubjectAreaChangeMonitoringEnabled = false
         }
-        if device.isFocusPointOfInterestSupported {
+        if resetPointOfInterest, device.isFocusPointOfInterestSupported {
             _ = CGScanPerformCatchingException {
                 device.focusPointOfInterest = center
             }
@@ -326,7 +306,7 @@ internal final class CameraSessionManager: NSObject {
         }
         if device.isAutoFocusRangeRestrictionSupported {
             _ = CGScanPerformCatchingException {
-                device.autoFocusRangeRestriction = .near
+                device.autoFocusRangeRestriction = .none
             }
         }
         if device.isSmoothAutoFocusSupported {
@@ -334,7 +314,7 @@ internal final class CameraSessionManager: NSObject {
                 device.isSmoothAutoFocusEnabled = false
             }
         }
-        if device.isExposurePointOfInterestSupported {
+        if resetPointOfInterest, device.isExposurePointOfInterestSupported {
             _ = CGScanPerformCatchingException {
                 device.exposurePointOfInterest = center
             }
