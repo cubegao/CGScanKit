@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'CGScanKit'
-  s.version          = '2.0.0'
+  s.version          = '2.0.1'
   s.summary          = 'High-performance iOS QR & barcode scanning SDK with multi-code recognition and auto-zoom.'
   s.description      = 'High-performance open-source iOS QR & barcode scanning SDK supporting multi-code recognition, auto-zoom, and Swift / Objective-C.'
   s.homepage         = 'https://github.com/cubegao/CGScankit'
